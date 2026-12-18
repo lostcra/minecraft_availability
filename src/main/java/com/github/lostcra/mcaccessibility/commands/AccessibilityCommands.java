@@ -41,12 +41,8 @@ public class AccessibilityCommands {
                 .then(ClientCommands.literal("toggle")
                     .executes(ctx -> {
                         AccessibilityConfig config = AccessibilityConfig.get();
-                        boolean state = !config.isMasterEnabled();
-                        config.setMasterEnabled(state);
-                        config.save();
-                        String msg = state ? "Озвучка включена" : "Озвучка отключена";
-                        ctx.getSource().sendFeedback(Component.literal("[Доступность] " + msg));
-                        SpeechEngine.getInstance().speak(msg, true);
+                        Component status = SpeechEngine.getInstance().setVoiceoverEnabled(!config.isMasterEnabled(), true);
+                        ctx.getSource().sendFeedback(feedback(status));
                         return 1;
                     }))
                 .then(ClientCommands.literal("chat")
@@ -55,15 +51,15 @@ public class AccessibilityCommands {
                         boolean state = !config.isChatNarrationEnabled();
                         config.setChatNarrationEnabled(state);
                         config.save();
-                        String msg = state ? "Озвучивание чата включено" : "Озвучивание чата отключено";
-                        ctx.getSource().sendFeedback(Component.literal("[Доступность] " + msg));
-                        SpeechEngine.getInstance().speak(msg, true);
+                        Component status = SpeechEngine.chatStatus(state);
+                        ctx.getSource().sendFeedback(feedback(status));
+                        SpeechEngine.getInstance().speak(status.getString(), true);
                         return 1;
                     }))
                 .then(ClientCommands.literal("test")
                     .executes(ctx -> {
                         SpeechEngine.getInstance().testSpeech();
-                        ctx.getSource().sendFeedback(Component.literal("[Доступность] Тестовое сообщение воспроизводится"));
+                        ctx.getSource().sendFeedback(feedback(Component.translatable("mcaccessibility.command.test")));
                         return 1;
                     }))
                 .then(ClientCommands.literal("rate")
@@ -73,9 +69,9 @@ public class AccessibilityCommands {
                             AccessibilityConfig config = AccessibilityConfig.get();
                             config.setSpeechRate(val);
                             config.save();
-                            String msg = "Скорость речи установлена: " + val;
-                            ctx.getSource().sendFeedback(Component.literal("[Доступность] " + msg));
-                            SpeechEngine.getInstance().speak(msg, true);
+                            Component status = Component.translatable("mcaccessibility.command.rate", val);
+                            ctx.getSource().sendFeedback(feedback(status));
+                            SpeechEngine.getInstance().speak(status.getString(), true);
                             return 1;
                         })))
                 .then(ClientCommands.literal("volume")
@@ -85,9 +81,9 @@ public class AccessibilityCommands {
                             AccessibilityConfig config = AccessibilityConfig.get();
                             config.setSpeechVolume(val);
                             config.save();
-                            String msg = "Громкость озвучки установлена: " + val + "%";
-                            ctx.getSource().sendFeedback(Component.literal("[Доступность] " + msg));
-                            SpeechEngine.getInstance().speak(msg, true);
+                            Component status = Component.translatable("mcaccessibility.command.volume", val);
+                            ctx.getSource().sendFeedback(feedback(status));
+                            SpeechEngine.getInstance().speak(status.getString(), true);
                             return 1;
                         })))
         );
@@ -113,5 +109,9 @@ public class AccessibilityCommands {
                         return 1;
                     }))
         );
+    }
+
+    private static Component feedback(Component message) {
+        return Component.translatable("mcaccessibility.command.feedback", message);
     }
 }

@@ -85,6 +85,19 @@ Supports three speech synthesizer backends:
 
 ---
 
+## Workstations
+
+In workstation menus, use `Tab` and `Shift+Tab` to move between groups, the arrow keys to navigate, `R` to repeat the focused entry, and `Enter` or Space to select it.
+
+| Station | Available controls |
+| --- | --- |
+| Inventory crafting, crafting table, furnace, smoker, blast furnace | The recipe book reads the position, result and quantity, ingredient availability, and ingredients when detailed narration is enabled. Press `V` for recipe variants. Furnaces have a separate fuel slot. |
+| Stonecutter | Uses the same narration order. Selecting a recipe fills the result slot. |
+| Enchanting table | Press `Tab` to reach the options. The mod reads the enchantment clue, minimum experience level, and the level and lapis costs. It reads the applied enchantments after the server confirms the result. |
+| Loom | Press `Tab` to reach banner patterns. Hear the pattern, color, and materials, select it, then take the banner from the result slot. |
+| Smithing table, anvil, grindstone, cartography table, brewing stand, crafter | The mod reads each slot's role and contents. The anvil exposes its name field, the brewing stand reports time remaining, and the crafter reports cell state and its result preview. |
+| Fletching table | The vanilla Minecraft 26.3 block has no crafting menu. Arrow recipes are available at the crafting table. |
+
 ## 💻 Developer Guide (Architecture & Building)
 
 ### Codebase Organization
@@ -117,9 +130,11 @@ Source code is located under `src/main/java/com/github/lostcra/mcaccessibility`:
 ### Building
 The repository includes cross-platform build scripts with automatic discovery of Java 25 and `.minecraft` libraries:
 
+Local builds use the `-dev` version. Release builds require the maintainer's approval. Before installing a development build, move any other Minecraft Availability JAR out of `mods` so Fabric loads a single copy.
+
 **On Windows (PowerShell):**
 ```powershell
-# Build mod JAR (minecraft_availability-0.2.0-beta.jar):
+# Build mod JAR (minecraft_availability-0.2.0-dev.1.jar):
 .\compile.ps1
 
 # Build and copy directly into .minecraft/mods:

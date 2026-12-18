@@ -213,7 +213,7 @@ public final class ScreenTextHelper {
             if (!title.isEmpty()) {
                 SpeechEngine.getInstance().speak(title, true);
             } else {
-                SpeechEngine.getInstance().speak("На экране нет дополнительного текста.", true);
+                SpeechEngine.getInstance().speak(Component.translatable("mcaccessibility.screen.no_text").getString(), true);
             }
         }
     }

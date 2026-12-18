@@ -61,12 +61,12 @@ public class AdvancementNavigator {
             AccessorAdvancementTab tabAcc = (AccessorAdvancementTab) tab;
             AdvancementWidget root = tabAcc.mcaccess$getRoot();
             selectedWidgetRef = new WeakReference<>(root);
-            String prefix = "Экран достижений. Вкладка: " + tabName;
+            String prefix = Component.translatable("mcaccessibility.advancements.opened", tabName).getString();
             String body = root != null ? buildAnnouncement(root) : "";
             SpeechEngine.getInstance().speak(body.isEmpty() ? prefix : prefix + ". " + body, true);
         } else {
             selectedWidgetRef = new WeakReference<>(null);
-            SpeechEngine.getInstance().speak("Экран достижений. Достижения отсутствуют.", true);
+            SpeechEngine.getInstance().speak(Component.translatable("mcaccessibility.advancements.empty").getString(), true);
         }
     }
 
@@ -91,7 +91,7 @@ public class AdvancementNavigator {
         AccessorAdvancementTab tabAcc = (AccessorAdvancementTab) nextTab;
         AdvancementWidget root = tabAcc.mcaccess$getRoot();
         selectedWidgetRef = new WeakReference<>(root);
-        String prefix = "Вкладка: " + tabName;
+        String prefix = Component.translatable("mcaccessibility.navigation.tab", tabName).getString();
         String body = root != null ? buildAnnouncement(root) : "";
         SpeechEngine.getInstance().speak(body.isEmpty() ? prefix : prefix + ". " + body, true);
     }
@@ -190,9 +190,7 @@ public class AdvancementNavigator {
     public static void announceCompleted(AdvancementHolder holder) {
         if (holder == null || holder.value() == null) return;
         holder.value().display().ifPresent(display -> {
-            String header = display.type().getDisplayName() != null
-                    ? display.type().getDisplayName().getString().trim()
-                    : "Достижение получено";
+            String header = display.type().getDisplayName().getString().trim();
             String title = display.title() != null ? display.title().getString().trim() : "";
             String desc = display.description() != null ? display.description().getString().trim() : "";
 
@@ -240,25 +238,21 @@ public class AdvancementNavigator {
             sb.append(description).append(". ");
         }
 
-        String typeStr = switch (display.type()) {
-            case TASK -> "Обычное";
-            case GOAL -> "Цель";
-            case CHALLENGE -> "Испытание";
-        };
-        sb.append(typeStr);
+        sb.append(display.type().getDisplayName().getString());
 
         AccessorAdvancementWidget widgetAcc = (AccessorAdvancementWidget) widget;
         AdvancementProgress progress = widgetAcc.mcaccess$getProgress();
         if (progress != null) {
             if (progress.isDone()) {
-                sb.append(". Выполнено.");
+                sb.append(". ").append(Component.translatable("mcaccessibility.advancements.completed").getString());
             } else {
-                sb.append(". Не выполнено");
+                sb.append(". ").append(Component.translatable("mcaccessibility.advancements.incomplete").getString());
                 Component progressText = progress.getProgressText();
                 if (progressText != null && !progressText.getString().trim().isEmpty()) {
                     sb.append(" (").append(progressText.getString().trim()).append(")");
                 } else if (progress.hasProgress() && progress.getPercent() > 0) {
-                    sb.append(", прогресс ").append(Math.round(progress.getPercent() * 100)).append("%");
+                    sb.append(", ").append(Component.translatable("mcaccessibility.advancements.progress",
+                            Math.round(progress.getPercent() * 100)).getString());
                 }
                 sb.append(".");
             }

@@ -67,7 +67,9 @@ fi
 
 BUILD_DIR="$SCRIPT_DIR/build"
 CLASSES_DIR="$BUILD_DIR/classes/java/main"
-OUTPUT_JAR="$BUILD_DIR/libs/minecraft_availability-0.2.0-beta.jar"
+MOD_VERSION=$(sed -n 's/^[[:space:]]*"version":[[:space:]]*"\([^"]*\)".*/\1/p' "$SCRIPT_DIR/src/main/resources/fabric.mod.json")
+JAR_NAME="minecraft_availability-$MOD_VERSION.jar"
+OUTPUT_JAR="$BUILD_DIR/libs/$JAR_NAME"
 TEMP_EXTRACTED="$BUILD_DIR/temp_api_jars"
 
 rm -rf "$CLASSES_DIR" "$TEMP_EXTRACTED"
@@ -110,7 +112,13 @@ echo "Build SUCCESSFUL: $OUTPUT_JAR"
 
 if [ "$INSTALL_TO_MODS" = true ]; then
     echo "Installing to mods folder: $MODS_DIR"
-    rm -f "$MODS_DIR"/minecraft_availability-*.jar 2>/dev/null || true
-    cp "$OUTPUT_JAR" "$MODS_DIR/minecraft_availability-0.2.0-beta.jar"
+    for existing in "$MODS_DIR"/minecraft_availability-*.jar; do
+        if [ -f "$existing" ] && [ "$(basename "$existing")" != "$JAR_NAME" ]; then
+            echo "Move '$(basename "$existing")' out of mods before installing '$JAR_NAME'. Both versions use the same mod ID." >&2
+            exit 1
+        fi
+    done
+    mkdir -p "$MODS_DIR"
+    cp "$OUTPUT_JAR" "$MODS_DIR/$JAR_NAME"
     echo "Installed successfully!"
 fi

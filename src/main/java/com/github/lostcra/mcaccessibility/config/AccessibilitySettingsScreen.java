@@ -207,10 +207,7 @@ public class AccessibilitySettingsScreen extends Screen {
         CycleButton<Boolean> masterBtn = addRenderableWidget(CycleButton.onOffBuilder(config.isMasterEnabled()).create(
                 cx - 155, y, 150, 20,
                 Component.translatable("mcaccessibility.speech.master"),
-                (btn, val) -> {
-                    config.setMasterEnabled(val);
-                    config.save();
-                }
+                (btn, val) -> SpeechEngine.getInstance().setVoiceoverEnabled(val, true)
         ));
         masterBtn.setTooltip(Tooltip.create(Component.translatable("mcaccessibility.speech.master_tooltip")));
 

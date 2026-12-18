@@ -30,7 +30,7 @@ public class F3NarrationHelper {
         }
 
         if (!visible) {
-            SpeechEngine.getInstance().speak("Меню F3 закрыто.", true);
+            SpeechEngine.getInstance().speak(tr("closed"), true);
         } else {
             narrateF3Summary(Minecraft.getInstance());
         }
@@ -55,18 +55,14 @@ public class F3NarrationHelper {
         long day = mc.level.getLevelData().getGameTime() / 24000L;
         String dim = getDimensionName(mc.level);
 
-        StringBuilder sb = new StringBuilder();
-        sb.append("Меню F3. Координаты: X ").append(String.format(Locale.ROOT, "%.1f", x));
-        sb.append(", Y ").append(String.format(Locale.ROOT, "%.1f", y));
-        sb.append(", Z ").append(String.format(Locale.ROOT, "%.1f", z));
-        sb.append(". Блок: ").append(pos.getX()).append(" ").append(pos.getY()).append(" ").append(pos.getZ());
-        sb.append(". Направление: ").append(getDirectionNameRu(dir));
-        sb.append(". Биом: ").append(biome);
-        sb.append(". Свет: ").append(light);
+        StringBuilder sb = new StringBuilder(tr("summary",
+                String.format(Locale.ROOT, "%.1f", x), String.format(Locale.ROOT, "%.1f", y),
+                String.format(Locale.ROOT, "%.1f", z), pos.getX(), pos.getY(), pos.getZ(),
+                getDirectionName(dir), biome, light));
         if (!target.isEmpty()) {
             sb.append(". ").append(target);
         }
-        sb.append(". День ").append(day);
+        sb.append(". ").append(tr("day", day));
         if (!dim.isEmpty()) {
             sb.append(" (").append(dim).append(")");
         }
@@ -75,17 +71,8 @@ public class F3NarrationHelper {
         SpeechEngine.getInstance().speak(sb.toString(), true);
     }
 
-    public static String getDirectionNameRu(Direction dir) {
-        if (dir == null) return "Неизвестно";
-        switch (dir) {
-            case NORTH: return "Север (Z-)";
-            case SOUTH: return "Юг (Z+)";
-            case WEST: return "Запад (X-)";
-            case EAST: return "Восток (X+)";
-            case UP: return "Вверх (Y+)";
-            case DOWN: return "Вниз (Y-)";
-            default: return dir.getName();
-        }
+    private static String getDirectionName(Direction dir) {
+        return tr(dir == null ? "unknown" : dir.getName());
     }
 
     public static String getBiomeName(Level level, BlockPos pos) {
@@ -103,7 +90,7 @@ public class F3NarrationHelper {
                 return id.getPath();
             }
         } catch (Throwable ignored) {}
-        return "Неизвестный биом";
+        return tr("unknown_biome");
     }
 
     public static String getTargetInfo(Minecraft mc) {
@@ -114,11 +101,11 @@ public class F3NarrationHelper {
                     BlockPos bpos = bhr.getBlockPos();
                     BlockState state = mc.level.getBlockState(bpos);
                     if (!state.isAir()) {
-                        return "Смотрит на блок: " + state.getBlock().getName().getString() + " (" + bpos.getX() + ", " + bpos.getY() + ", " + bpos.getZ() + ")";
+                        return tr("target_block", state.getBlock().getName(), bpos.getX(), bpos.getY(), bpos.getZ());
                     }
                 } else if (hit.getType() == HitResult.Type.ENTITY && hit instanceof EntityHitResult ehr) {
                     Entity ent = ehr.getEntity();
-                    return "Смотрит на существо: " + ent.getDisplayName().getString();
+                    return tr("target_entity", ent.getDisplayName());
                 }
             }
         } catch (Throwable ignored) {}
@@ -128,11 +115,15 @@ public class F3NarrationHelper {
     public static String getDimensionName(Level level) {
         try {
             String path = level.dimension().identifier().getPath();
-            if ("overworld".equalsIgnoreCase(path)) return "Верхний мир";
-            if ("the_nether".equalsIgnoreCase(path)) return "Нижний мир";
-            if ("the_end".equalsIgnoreCase(path)) return "Энд";
-            return path;
+            return switch (path) {
+                case "overworld", "the_nether", "the_end" -> tr(path);
+                default -> path;
+            };
         } catch (Throwable ignored) {}
         return "";
+    }
+
+    private static String tr(String key, Object... args) {
+        return Component.translatable("mcaccessibility.f3." + key, args).getString();
     }
 }

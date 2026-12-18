@@ -5,6 +5,8 @@
   "compatibilityLevel": "JAVA_25",
   "client": [
     "AccessorAbstractContainerScreen",
+    "AccessorAbstractRecipeBookScreen",
+    "AccessorAnvilScreen",
     "AccessorAdvancementTab",
     "AccessorAdvancementToast",
     "AccessorAdvancementWidget",
@@ -12,14 +14,21 @@
     "AccessorEditBox",
     "AccessorGuiTextRenderState",
     "AccessorItemRow",
+    "AccessorOverlayRecipeButton",
+    "AccessorOverlayRecipeComponent",
+    "AccessorRecipeBookComponent",
+    "AccessorRecipeBookPage",
     "AccessorScreen",
     "AccessorStatisticsTab",
     "AccessorStatsScreen",
+    "AccessorStonecutterScreen",
     "MixinAbstractContainerScreen",
+    "MixinAbstractRecipeBookScreen",
     "MixinAbstractStringWidget",
     "MixinAbstractWidget",
     "MixinAccessibilityOptionsScreen",
     "MixinAdvancementsScreen",
+    "MixinAnvilScreen",
     "MixinAlertScreen",
     "MixinBackupConfirmScreen",
     "MixinChatComponent",
@@ -39,7 +48,8 @@
     "MixinStatsScreen",
     "MixinToastManager",
     "MixinTransferableSelectionListPackEntry",
-    "MixinUnsupportedGraphicsWarningScreen"
+    "MixinUnsupportedGraphicsWarningScreen",
+    "MixinWorkstationOptionsMouse"
   ],
   "injectors": {
     "defaultRequire": 1

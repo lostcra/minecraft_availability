@@ -23,6 +23,12 @@ public interface AccessorAbstractContainerScreen {
     @Accessor("menu")
     AbstractContainerMenu mcaccess$getMenu();
 
+    @Accessor("leftPos")
+    void mcaccess$setLeftPos(int leftPos);
+
+    @Accessor("imageWidth")
+    int mcaccess$getImageWidth();
+
     @Invoker("slotClicked")
     void mcaccess$slotClicked(Slot slot, int slotId, int mouseButton, ContainerInput type);
 

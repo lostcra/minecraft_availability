@@ -117,8 +117,9 @@ public abstract class MixinScreen {
         if (!body.isEmpty()) {
             str = str.isEmpty() ? body : str + ". " + body;
         }
-        if (!str.isEmpty() && !str.startsWith("Экран") && !str.startsWith("Screen")) {
-            cir.setReturnValue(Component.literal("Экран: " + str));
+        String prefix = Component.translatableWithFallback("mcaccessibility.screen.prefix", "Screen").getString();
+        if (!str.isEmpty() && !str.startsWith(prefix)) {
+            cir.setReturnValue(Component.translatableWithFallback("mcaccessibility.screen.title", "Screen: %s", str));
         } else if (!body.isEmpty()) {
             cir.setReturnValue(Component.literal(str));
         }

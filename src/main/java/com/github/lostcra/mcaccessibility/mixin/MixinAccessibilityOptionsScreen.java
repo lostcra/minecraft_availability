@@ -25,13 +25,13 @@ public abstract class MixinAccessibilityOptionsScreen extends Screen {
         int y = 6;
 
         Button modSettingsBtn = addRenderableWidget(Button.builder(
-                Component.literal("Синтезатор и обучение..."),
+                Component.translatable("mcaccessibility.settings.entry"),
                 btn -> {
                     if (this.minecraft != null) {
                         this.minecraft.setScreenAndShow(new AccessibilitySettingsScreen(this));
                     }
                 }
         ).bounds(x, y, btnWidth, btnHeight).build());
-        modSettingsBtn.setTooltip(Tooltip.create(Component.literal("Настройки синтезатора речи, выбор голоса и руководство (быстрый старт). Горячая клавиша: Ctrl+Alt+S")));
+        modSettingsBtn.setTooltip(Tooltip.create(Component.translatable("mcaccessibility.settings.entry_tooltip")));
     }
 }

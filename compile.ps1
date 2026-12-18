@@ -102,7 +102,9 @@ Write-Host "Using Minecraft dir: $MinecraftDir"
 
 $buildDir = "$PSScriptRoot\build"
 $classesDir = "$buildDir\classes\java\main"
-$outputJar = "$buildDir\libs\minecraft_availability-0.2.0-beta.jar"
+$modVersion = (Get-Content -Raw (Join-Path $PSScriptRoot 'src/main/resources/fabric.mod.json') | ConvertFrom-Json).version
+$jarName = "minecraft_availability-$modVersion.jar"
+$outputJar = Join-Path "$buildDir\libs" $jarName
 $tempExtracted = "$buildDir\temp_api_jars"
 
 Write-Host "Creating build directories..."
@@ -146,6 +148,7 @@ $cpItems = @(
     (Resolve-LibJar $libs "com\google\guava\guava\33.6.0-jre\guava-33.6.0-jre.jar" "guava-*.jar"),
     (Resolve-LibJar $libs "com\mojang\text2speech\1.19.12\text2speech-1.19.12.jar" "text2speech-*.jar"),
     (Resolve-LibJar $libs "com\mojang\brigadier\1.3.11\brigadier-1.3.11.jar" "brigadier-*.jar"),
+    (Resolve-LibJar $libs "com\mojang\datafixerupper\10.0.21\datafixerupper-10.0.21.jar" "datafixerupper-*.jar"),
     (Resolve-LibJar $libs "net\java\dev\jna\jna\5.17.0\jna-5.17.0.jar" "jna-5*.jar"),
     (Resolve-LibJar $libs "net\java\dev\jna\jna-platform\5.17.0\jna-platform-5.17.0.jar" "jna-platform-*.jar"),
     (Resolve-LibJar $libs "it\unimi\dsi\fastutil\8.5.18\fastutil-8.5.18.jar" "fastutil-*.jar"),
@@ -176,7 +179,9 @@ Copy-Item -Path "$PSScriptRoot\src\main\resources\*" -Destination $classesDir -R
 Write-Host "Packaging JAR: $outputJar..."
 Push-Location $classesDir
 & $jar cf $outputJar *
+$packageExit = $LASTEXITCODE
 Pop-Location
+if ($packageExit -ne 0) { exit $packageExit }
 
 # Clean up temporary extracted api jars
 if (Test-Path $tempExtracted) {
@@ -187,7 +192,12 @@ Write-Host "Build SUCCESSFUL: $outputJar"
 
 if ($InstallToMods) {
     Write-Host "Installing to Minecraft mods folder: $mods"
-    Get-ChildItem -Path $mods -Filter "minecraft_availability-*.jar" -ErrorAction SilentlyContinue | Remove-Item -Force
-    Copy-Item $outputJar (Join-Path $mods "minecraft_availability-0.2.0-beta.jar") -Force
+    $otherJar = Get-ChildItem -LiteralPath $mods -Filter "minecraft_availability-*.jar" -File -ErrorAction SilentlyContinue |
+        Where-Object Name -ne $jarName | Select-Object -First 1
+    if ($otherJar) {
+        throw "Move '$($otherJar.Name)' out of mods before installing '$jarName'. Both versions use the same mod ID."
+    }
+    New-Item -ItemType Directory -Force -Path $mods | Out-Null
+    Copy-Item $outputJar (Join-Path $mods $jarName) -Force
     Write-Host "Installed successfully!"
 }

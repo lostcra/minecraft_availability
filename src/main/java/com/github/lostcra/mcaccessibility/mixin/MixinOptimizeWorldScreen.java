@@ -33,9 +33,8 @@ public abstract class MixinOptimizeWorldScreen extends Screen {
                 int converted = this.upgrader.getConverted();
                 int skipped = this.upgrader.getSkipped();
                 int pct = Math.round(this.upgrader.getTotalProgress() * 100.0f);
-                return Component.literal(status + ". " + pct + "%. Чанков обработано: "
-                        + (converted + skipped) + " из " + total
-                        + " (конвертировано: " + converted + ", пропущено: " + skipped + ")");
+                return Component.translatable("mcaccessibility.screen.optimization_progress",
+                        status, pct, converted + skipped, total, converted, skipped);
             }
             return Component.literal(status);
         });

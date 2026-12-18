@@ -2,6 +2,7 @@ package com.github.lostcra.mcaccessibility.tts;
 
 import com.github.lostcra.mcaccessibility.config.AccessibilityConfig;
 import com.github.lostcra.mcaccessibility.config.CustomSynthesizerConfig;
+import net.minecraft.network.chat.Component;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -91,11 +92,34 @@ public class SpeechEngine {
     }
 
     public void speak(String text, boolean interrupt) {
-        if (text == null || text.trim().isEmpty()) {
-            return;
-        }
         AccessibilityConfig config = AccessibilityConfig.get();
-        if (!config.isMasterEnabled()) {
+        if (config.isMasterEnabled()) {
+            speakConfigured(text, interrupt, config);
+        }
+    }
+
+    public Component setVoiceoverEnabled(boolean enabled, boolean announce) {
+        AccessibilityConfig config = AccessibilityConfig.get();
+        config.setMasterEnabled(enabled);
+        config.save();
+        Component status = Component.translatable(enabled
+                ? "mcaccessibility.status.voiceover_on" : "mcaccessibility.status.voiceover_off");
+        if (!enabled) {
+            stop();
+        }
+        if (announce) {
+            speakConfigured(status.getString(), true, config);
+        }
+        return status;
+    }
+
+    public static Component chatStatus(boolean enabled) {
+        return Component.translatable(enabled
+                ? "mcaccessibility.status.chat_on" : "mcaccessibility.status.chat_off");
+    }
+
+    private void speakConfigured(String text, boolean interrupt, AccessibilityConfig config) {
+        if (text == null || text.isBlank()) {
             return;
         }
 
@@ -135,7 +159,7 @@ public class SpeechEngine {
     public void testSpeech() {
         AccessibilityConfig config = AccessibilityConfig.get();
         SpeechBackend active = getActiveBackend(config);
-        String msg = "Тест синтезатора " + active.getName() + " завершён успешно. Synthesizer test completed.";
-        speak(msg, true);
+        String msg = Component.translatable("mcaccessibility.status.test_voice", active.getName()).getString();
+        speakConfigured(msg, true, config);
     }
 }

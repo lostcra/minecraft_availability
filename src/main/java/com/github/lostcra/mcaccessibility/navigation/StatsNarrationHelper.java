@@ -52,8 +52,8 @@ public class StatsNarrationHelper {
         if (!config.isMasterEnabled() || !config.isScreenNarrationEnabled()) {
             return;
         }
-        String title = screen.getTitle() != null ? screen.getTitle().getString() : "Статистика";
-        SpeechEngine.getInstance().speak(title + ". Навигация по вкладкам: Page Up и Page Down. Навигация по списку: стрелки вверх и вниз.", true);
+        Component title = screen.getTitle() != null ? screen.getTitle() : Component.translatable("gui.stats");
+        SpeechEngine.getInstance().speak(Component.translatable("mcaccessibility.stats.instructions", title).getString(), true);
         selectFirstEntry(screen, false);
     }
 
@@ -79,7 +79,7 @@ public class StatsNarrationHelper {
 
         Tab nextTab = tabs.get(nextIdx);
         String tabName = nextTab.getTabTitle().getString();
-        SpeechEngine.getInstance().speak("Вкладка: " + tabName, true);
+        SpeechEngine.getInstance().speak(Component.translatable("mcaccessibility.navigation.tab", tabName).getString(), true);
 
         selectFirstEntry(screen, true);
     }
@@ -111,11 +111,11 @@ public class StatsNarrationHelper {
         int nextIdx = curIdx + delta;
         if (nextIdx < 0) {
             nextIdx = 0;
-            SpeechEngine.getInstance().speak("Начало списка", true);
+            SpeechEngine.getInstance().speak(Component.translatable("mcaccessibility.navigation.list_start").getString(), true);
             return;
         } else if (nextIdx >= items.size()) {
             nextIdx = items.size() - 1;
-            SpeechEngine.getInstance().speak("Конец списка", true);
+            SpeechEngine.getInstance().speak(Component.translatable("mcaccessibility.navigation.list_end").getString(), true);
             return;
         }
 
