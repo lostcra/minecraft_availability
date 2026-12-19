@@ -4,6 +4,8 @@ import com.github.lostcra.mcaccessibility.config.AccessibilityConfig;
 import com.github.lostcra.mcaccessibility.navigation.InventoryNavigator;
 import com.github.lostcra.mcaccessibility.tts.SpeechEngine;
 import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraft.client.GameNarrator;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
 import net.minecraft.client.input.KeyEvent;
@@ -13,6 +15,7 @@ import net.minecraft.world.item.CreativeModeTabs;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
@@ -24,6 +27,28 @@ import java.util.List;
 public class MixinCreativeModeInventoryScreen {
     @Unique private boolean mcaccess$choosingWithKeyboard;
     @Unique private CreativeModeTab mcaccess$lastTab;
+
+    @Redirect(method = "handleHotbarLoadOrSave", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/GameNarrator;saySystemNow(Lnet/minecraft/network/chat/Component;)V"))
+    private static void narrateSavedHotbar(GameNarrator narrator, Component vanilla, Minecraft minecraft,
+                                          int index, boolean load, boolean save) {
+        AccessibilityConfig config = AccessibilityConfig.get();
+        if (config.isMasterEnabled() && config.isInventoryNarrationEnabled()) {
+            SpeechEngine.getInstance().speak(Component.translatable("mcaccessibility.creative.hotbar_saved", index + 1).getString(), true);
+        } else if (!config.isMasterEnabled()) {
+            narrator.saySystemNow(vanilla);
+        }
+    }
+
+    @Inject(method = "handleHotbarLoadOrSave", at = @At("RETURN"))
+    private static void narrateLoadedHotbar(Minecraft minecraft, int index, boolean load, boolean save, CallbackInfo ci) {
+        AccessibilityConfig config = AccessibilityConfig.get();
+        if (load && config.isMasterEnabled() && config.isInventoryNarrationEnabled()) {
+            boolean empty = minecraft.getHotbarManager().get(index).isEmpty();
+            String key = empty ? "mcaccessibility.creative.hotbar_loaded_empty" : "mcaccessibility.creative.hotbar_loaded";
+            SpeechEngine.getInstance().speak(Component.translatable(key, index + 1).getString(), true);
+        }
+    }
 
     @Inject(method = "init", at = @At("RETURN"))
     private void onCreativeInit(CallbackInfo ci) {

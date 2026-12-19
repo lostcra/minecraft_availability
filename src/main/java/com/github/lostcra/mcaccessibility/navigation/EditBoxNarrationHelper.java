@@ -193,6 +193,7 @@ public class EditBoxNarrationHelper {
     }
 
     public static boolean shouldSuppressScreenNarration(String text) {
+        if (TextCursorNarration.recentlySpoke()) return true;
         // 1. If actively typing or editing in an EditBox within the last 800ms, suppress delayed screen narration
         if (isRecentlyEdited()) {
             return true;

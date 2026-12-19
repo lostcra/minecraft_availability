@@ -651,7 +651,7 @@ public class InventoryNavigator {
                     List<Component> tooltip = acc.mcaccess$getTooltip(stack);
                     if (tooltip != null && tooltip.size() > 1) {
                         for (int i = 1; i < tooltip.size(); i++) {
-                            String line = tooltip.get(i).getString().trim();
+                            String line = EnchantmentNarration.tooltipLine(stack, tooltip.get(i));
                             if (!line.isEmpty()) {
                                 sb.append(". ").append(line);
                                 spoken.add(line);

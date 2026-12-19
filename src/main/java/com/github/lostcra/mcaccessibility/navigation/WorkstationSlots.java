@@ -5,6 +5,7 @@ import net.minecraft.client.resources.language.I18n;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.AbstractCraftingMenu;
 import net.minecraft.world.inventory.AbstractFurnaceMenu;
+import net.minecraft.world.inventory.AbstractMountInventoryMenu;
 import net.minecraft.world.inventory.AnvilMenu;
 import net.minecraft.world.inventory.BrewingStandMenu;
 import net.minecraft.world.inventory.CartographyTableMenu;
@@ -13,10 +14,12 @@ import net.minecraft.world.inventory.CrafterSlot;
 import net.minecraft.world.inventory.EnchantmentMenu;
 import net.minecraft.world.inventory.GrindstoneMenu;
 import net.minecraft.world.inventory.LoomMenu;
+import net.minecraft.world.inventory.MerchantMenu;
 import net.minecraft.world.inventory.NonInteractiveResultSlot;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.inventory.SmithingMenu;
 import net.minecraft.world.inventory.StonecutterMenu;
+import net.minecraft.world.entity.player.Inventory;
 
 final class WorkstationSlots {
     private WorkstationSlots() {}
@@ -47,6 +50,16 @@ final class WorkstationSlots {
                 case 0 -> tr("enchant_item");
                 case 1 -> tr("lapis");
                 default -> "";
+            };
+            case MerchantMenu ignored -> switch (index) {
+                case 0, 1 -> tr("trade_payment", index + 1);
+                case 2 -> tr("result");
+                default -> "";
+            };
+            case AbstractMountInventoryMenu ignored -> switch (index) {
+                case 0 -> tr("mount_saddle");
+                case 1 -> tr("mount_armor");
+                default -> slot.container instanceof Inventory ? "" : tr("mount_storage", slot.getContainerSlot() + 1);
             };
             case SmithingMenu ignored -> switch (index) {
                 case SmithingMenu.TEMPLATE_SLOT -> tr("template");

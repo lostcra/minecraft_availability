@@ -140,7 +140,7 @@ Minecraft Availability развивает доступность ванильн�
 
 **На Windows (PowerShell):**
 ```powershell
-# Собрать JAR-файл мода (minecraft_availability-0.4.0-dev.1.jar):
+# Собрать JAR-файл мода (minecraft_availability-0.5.0-dev.1.jar):
 .\compile.ps1
 
 # Собрать и сразу установить в папку .minecraft/mods:

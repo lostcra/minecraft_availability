@@ -14,7 +14,7 @@ import java.util.List;
 
 public class TutorialScreen extends Screen {
     private static final List<String> PLAYER_CHAPTERS = List.of(
-            "start", "inventory", "recipes", "screens", "notifications", "speech");
+            "start", "inventory", "workstations", "recipes", "screens", "notifications", "speech");
     private static final List<String> DEVELOPER_CHAPTERS = List.of("purpose", "setup", "hooks");
 
     private final Screen parent;

@@ -7,6 +7,7 @@ import com.github.lostcra.mcaccessibility.navigation.StonecutterNavigator;
 import com.github.lostcra.mcaccessibility.navigation.WorkstationOptions;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.AbstractRecipeBookScreen;
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
@@ -46,7 +47,6 @@ public class MixinAbstractContainerScreen {
         AccessibilityConfig config = AccessibilityConfig.get();
         if (!config.isMasterEnabled()) return;
         AbstractContainerScreen<?> screen = (AbstractContainerScreen<?>) (Object) this;
-        WorkstationOptions.onTick(screen);
         if (config.isInventoryNarrationEnabled() || config.isKeyboardInventoryNav()) {
             InventoryNavigator.onScreenOpened(screen);
             InventoryNavigator.onSlotHoverChanged(screen, hoveredSlot);
@@ -54,6 +54,7 @@ public class MixinAbstractContainerScreen {
         if (config.isInventoryNarrationEnabled() && screen instanceof AbstractRecipeBookScreen<?> rbs) {
             RecipeBookNavigator.onTick(rbs);
         }
+        WorkstationOptions.onTick(screen);
     }
 
     @Inject(method = "extractContents", at = @At("RETURN"))
@@ -72,6 +73,9 @@ public class MixinAbstractContainerScreen {
             int y = topPos + slot.y;
             graphics.outline(x - 2, y - 2, 20, 20, 0xFF202020);
             graphics.outline(x - 1, y - 1, 18, 18, 0xFFFFFFFF);
+        } else if (WorkstationOptions.hasWidgetFocus(screen) && screen.getFocused() instanceof AbstractButton button) {
+            graphics.outline(button.getX() - 2, button.getY() - 2, button.getWidth() + 4, button.getHeight() + 4, 0xFF202020);
+            graphics.outline(button.getX() - 1, button.getY() - 1, button.getWidth() + 2, button.getHeight() + 2, 0xFFFFFFFF);
         }
     }
 
@@ -81,6 +85,7 @@ public class MixinAbstractContainerScreen {
         AccessibilityConfig config = AccessibilityConfig.get();
         if (config.isMasterEnabled() && (config.isInventoryNarrationEnabled() || config.isKeyboardInventoryNav())) {
             AbstractContainerScreen<?> screen = (AbstractContainerScreen<?>) (Object) this;
+            WorkstationOptions.onMouseClicked(screen);
             Slot slot = ((AccessorAbstractContainerScreen) screen).mcaccess$getHoveredSlotAt(event.x(), event.y());
             InventoryNavigator.onMouseClickedSlot(screen, slot);
         }

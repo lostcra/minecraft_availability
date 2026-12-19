@@ -766,7 +766,7 @@ public final class RecipeBookNavigator {
                 if (tooltip != null && tooltip.size() > 1) {
                     String itemTitle = stack.getHoverName().getString().trim();
                     for (int i = 1; i < tooltip.size(); i++) {
-                        String line = tooltip.get(i).getString().trim();
+                        String line = EnchantmentNarration.tooltipLine(stack, tooltip.get(i));
                         if (!line.isEmpty() && !line.equals(itemTitle)) {
                             sb.append(". ").append(line);
                         }
