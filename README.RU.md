@@ -100,6 +100,8 @@
 
 ## 💻 Руководство для разработчиков (Architecture & Development)
 
+Для клиентских Fabric-модов доступен [API аддонов](docs/addon-api.md) с озвучкой действий и описаниями экранов.
+
 ### Структура проекта
 Исходный код расположен в `src/main/java/com/github/lostcra/mcaccessibility`:
 * **`config/`**:
@@ -134,7 +136,7 @@
 
 **На Windows (PowerShell):**
 ```powershell
-# Собрать JAR-файл мода (minecraft_availability-0.2.0-dev.1.jar):
+# Собрать JAR-файл мода (minecraft_availability-0.2.0-dev.2.jar):
 .\compile.ps1
 
 # Собрать и сразу установить в папку .minecraft/mods:

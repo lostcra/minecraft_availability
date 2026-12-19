@@ -19,6 +19,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
@@ -123,6 +124,17 @@ public abstract class MixinScreen {
         } else if (!body.isEmpty()) {
             cir.setReturnValue(Component.literal(str));
         }
+    }
+
+    @ModifyArg(method = "updateNarrationState", at = @At(value = "INVOKE", target =
+            "Lnet/minecraft/client/gui/narration/NarrationElementOutput;add(Lnet/minecraft/client/gui/narration/NarratedElementType;Lnet/minecraft/network/chat/Component;)V"),
+            index = 1)
+    private Component addAddonScreenNarration(Component message) {
+        AccessibilityConfig config = AccessibilityConfig.get();
+        if (config.isMasterEnabled() && config.isScreenNarrationEnabled()) {
+            return ScreenTextHelper.withAddonNarration((Screen) (Object) this, message);
+        }
+        return message;
     }
 
     @Inject(method = "addRenderableOnly", at = @At("RETURN"))

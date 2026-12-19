@@ -1,6 +1,7 @@
 package com.github.lostcra.mcaccessibility.navigation;
 
 import com.github.lostcra.mcaccessibility.config.AccessibilityConfig;
+import com.github.lostcra.mcaccessibility.integration.AccessibilityAddons;
 import com.github.lostcra.mcaccessibility.mixin.AccessorGuiTextRenderState;
 import com.github.lostcra.mcaccessibility.mixin.AccessorScreen;
 import com.github.lostcra.mcaccessibility.tts.SpeechEngine;
@@ -121,6 +122,23 @@ public final class ScreenTextHelper {
         Set<Object> visited = new HashSet<>();
         collectBodyFromContainer(screen, normExisting, extraParts, visited);
         return String.join(". ", extraParts);
+    }
+
+    public static Component withAddonNarration(Screen screen, Component message) {
+        List<String> contributions = AccessibilityAddons.collectScreenNarration(screen);
+        if (contributions.isEmpty()) {
+            return message;
+        }
+        String existing = normalize(message.getString());
+        List<String> extraParts = new ArrayList<>();
+        for (String text : contributions) {
+            addIfNovel(text, existing, extraParts);
+        }
+        if (extraParts.isEmpty()) {
+            return message;
+        }
+        String extra = String.join(". ", extraParts);
+        return existing.isEmpty() ? Component.literal(extra) : message.copy().append(". ").append(extra);
     }
 
     private static void collectBodyFromContainer(ContainerEventHandler container, String normExisting,
@@ -287,6 +305,9 @@ public final class ScreenTextHelper {
         List<String> structured = new ArrayList<>();
         Set<Object> visited = new HashSet<>();
         collectStructuredText(screen, structured, visited);
+        for (String text : AccessibilityAddons.collectScreenNarration(screen)) {
+            addIfNovel(text, "", structured);
+        }
         for (String s : structured) {
             lines.add(s);
         }

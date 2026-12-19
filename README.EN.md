@@ -100,6 +100,8 @@ In workstation menus, use `Tab` and `Shift+Tab` to move between groups, the arro
 
 ## 💻 Developer Guide (Architecture & Building)
 
+Client-side Fabric mods can use the [add-on API](docs/addon-api.md) to announce actions and provide screen descriptions.
+
 ### Codebase Organization
 Source code is located under `src/main/java/com/github/lostcra/mcaccessibility`:
 * **`config/`**:
@@ -134,7 +136,7 @@ Local builds use the `-dev` version. Release builds require the maintainer's app
 
 **On Windows (PowerShell):**
 ```powershell
-# Build mod JAR (minecraft_availability-0.2.0-dev.1.jar):
+# Build mod JAR (minecraft_availability-0.2.0-dev.2.jar):
 .\compile.ps1
 
 # Build and copy directly into .minecraft/mods:

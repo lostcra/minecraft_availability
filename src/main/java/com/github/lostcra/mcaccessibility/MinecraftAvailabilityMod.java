@@ -2,6 +2,7 @@ package com.github.lostcra.mcaccessibility;
 
 import com.github.lostcra.mcaccessibility.commands.AccessibilityCommands;
 import com.github.lostcra.mcaccessibility.config.AccessibilityConfig;
+import com.github.lostcra.mcaccessibility.integration.AccessibilityAddons;
 import com.github.lostcra.mcaccessibility.tts.SpeechEngine;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.api.ClientModInitializer;
@@ -34,6 +35,8 @@ public class MinecraftAvailabilityMod implements ClientModInitializer {
 
         // Register client commands
         AccessibilityCommands.register();
+
+        AccessibilityAddons.initialize();
 
         LOGGER.info("Minecraft Availability Mod initialized successfully.");
     }
