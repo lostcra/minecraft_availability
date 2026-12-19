@@ -314,6 +314,7 @@ public class InventoryNavigator {
             if (!craftingSlots.isEmpty()) {
                 blocks.add(new NavBlock("crafting", tr("mcaccessibility.block.crafting"), BlockType.SLOTS, craftingSlots));
             }
+            if (screen instanceof AbstractRecipeBookScreen<?>) addRecipeBookBlock(blocks);
             if (!armorOffhandSlots.isEmpty()) {
                 blocks.add(new NavBlock("armor_offhand", tr("mcaccessibility.block.armor_offhand"), BlockType.SLOTS, armorOffhandSlots));
             }
@@ -353,8 +354,10 @@ public class InventoryNavigator {
                         BlockType.ANVIL_NAME, List.of()));
             }
             if (!inventorySlots.isEmpty()) {
-                blocks.add(new NavBlock("inventory", tr("mcaccessibility.block.inventory"), BlockType.SLOTS, inventorySlots));
+                int position = screen instanceof AbstractRecipeBookScreen<?> ? 0 : blocks.size();
+                blocks.add(position, new NavBlock("inventory", tr("mcaccessibility.block.inventory"), BlockType.SLOTS, inventorySlots));
             }
+            if (screen instanceof AbstractRecipeBookScreen<?>) addRecipeBookBlock(blocks);
         }
 
         if (!hotbar.isEmpty()) {
@@ -362,11 +365,11 @@ public class InventoryNavigator {
             blocks.add(new NavBlock("hotbar", tr("mcaccessibility.block.hotbar"), BlockType.SLOTS, hotbar));
         }
 
-        if (screen instanceof AbstractRecipeBookScreen<?>) {
-            blocks.add(new NavBlock("recipe_book", tr("mcaccessibility.recipe_book.opened"), BlockType.RECIPE_BOOK, List.of()));
-        }
-
         return blocks;
+    }
+
+    private static void addRecipeBookBlock(List<NavBlock> blocks) {
+        blocks.add(new NavBlock("recipe_book", tr("mcaccessibility.recipe_book.opened"), BlockType.RECIPE_BOOK, List.of()));
     }
 
     private static NavBlock findBlockForSlot(List<NavBlock> blocks, Slot slot) {

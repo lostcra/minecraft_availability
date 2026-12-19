@@ -24,6 +24,8 @@ public class AccessibilityConfig {
     private boolean screenNarrationEnabled = true;
     private boolean inventoryNarrationEnabled = true;
     private boolean advancementNarrationEnabled = true;
+    private boolean hintNarrationEnabled = true;
+    private boolean heldItemNarrationEnabled = true;
     private boolean detailedTooltips = true;
     private boolean keyboardInventoryNav = true;
     private boolean keyboardAdvancementsNav = true;
@@ -108,6 +110,12 @@ public class AccessibilityConfig {
 
     public boolean isAdvancementNarrationEnabled() { return advancementNarrationEnabled; }
     public void setAdvancementNarrationEnabled(boolean advancementNarrationEnabled) { this.advancementNarrationEnabled = advancementNarrationEnabled; }
+
+    public boolean isHintNarrationEnabled() { return hintNarrationEnabled; }
+    public void setHintNarrationEnabled(boolean enabled) { this.hintNarrationEnabled = enabled; }
+
+    public boolean isHeldItemNarrationEnabled() { return heldItemNarrationEnabled; }
+    public void setHeldItemNarrationEnabled(boolean enabled) { this.heldItemNarrationEnabled = enabled; }
 
     public boolean isDetailedTooltips() { return detailedTooltips; }
     public void setDetailedTooltips(boolean detailedTooltips) { this.detailedTooltips = detailedTooltips; }

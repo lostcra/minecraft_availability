@@ -3,9 +3,11 @@ package com.github.lostcra.mcaccessibility;
 import com.github.lostcra.mcaccessibility.commands.AccessibilityCommands;
 import com.github.lostcra.mcaccessibility.config.AccessibilityConfig;
 import com.github.lostcra.mcaccessibility.integration.AccessibilityAddons;
+import com.github.lostcra.mcaccessibility.navigation.HeldItemNarration;
 import com.github.lostcra.mcaccessibility.tts.SpeechEngine;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.resources.Identifier;
@@ -36,6 +38,7 @@ public class MinecraftAvailabilityMod implements ClientModInitializer {
         // Register client commands
         AccessibilityCommands.register();
 
+        ClientTickEvents.END_CLIENT_TICK.register(new HeldItemNarration()::tick);
         AccessibilityAddons.initialize();
 
         LOGGER.info("Minecraft Availability Mod initialized successfully.");

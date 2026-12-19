@@ -16,10 +16,15 @@ import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 
 import java.util.List;
+import java.util.function.Consumer;
 
 public class AccessibilitySettingsScreen extends Screen {
     public static final int TAB_SYNTHESIZER = 0;
     public static final int TAB_SPEECH = 1;
+    private static final int TAB_NARRATION = 2;
+    private static final String[] TAB_LABELS = {
+            "mcaccessibility.tab.synthesizer", "mcaccessibility.tab.speech", "mcaccessibility.tab.narration"
+    };
 
     private static int activeTab = TAB_SYNTHESIZER;
 
@@ -36,43 +41,30 @@ public class AccessibilitySettingsScreen extends Screen {
     protected void init() {
         AccessibilityConfig config = AccessibilityConfig.get();
         this.currentBackend = SpeechEngine.getInstance().getActiveBackend(config);
-        if (activeTab != TAB_SYNTHESIZER && activeTab != TAB_SPEECH) {
-            activeTab = TAB_SYNTHESIZER;
-        }
-
         int cx = this.width / 2;
+        int contentWidth = Math.min(310, this.width - 12);
+        int tabWidth = (contentWidth - 8) / 3;
+        int left = cx - contentWidth / 2;
 
         // 1. Title
         addRenderableOnly(new StringWidget(cx - 155, 6, 310, 14,
                 Component.translatable("mcaccessibility.settings.title"), this.font));
 
-        // 2. Tab Navigation Bar (3 buttons: cx-155, cx-50, cx+55)
-        int tabY = 22;
-        int tWidth = 100;
-
-        Button synthTabBtn = addRenderableWidget(Button.builder(
-                Component.translatable("mcaccessibility.tab.synthesizer"),
-                btn -> selectTab(TAB_SYNTHESIZER)
-        ).bounds(cx - 155, tabY, tWidth, 18).build());
-        synthTabBtn.setTooltip(Tooltip.create(Component.translatable("mcaccessibility.tab.synthesizer.tooltip")));
-        if (activeTab == TAB_SYNTHESIZER) synthTabBtn.active = false;
-
-        Button speechTabBtn = addRenderableWidget(Button.builder(
-                Component.translatable("mcaccessibility.tab.speech"),
-                btn -> selectTab(TAB_SPEECH)
-        ).bounds(cx - 50, tabY, tWidth, 18).build());
-        speechTabBtn.setTooltip(Tooltip.create(Component.translatable("mcaccessibility.tab.speech.tooltip")));
-        if (activeTab == TAB_SPEECH) speechTabBtn.active = false;
-
-        Button tutTabBtn = addRenderableWidget(Button.builder(
-                Component.translatable("mcaccessibility.tab.tutorial"),
-                btn -> openTutorial()
-        ).bounds(cx + 55, tabY, tWidth, 18).build());
-        tutTabBtn.setTooltip(Tooltip.create(Component.translatable("mcaccessibility.tab.tutorial.tooltip")));
+        for (int i = 0; i < TAB_LABELS.length; i++) {
+            int tab = i;
+            String label = TAB_LABELS[i];
+            Button button = addRenderableWidget(Button.builder(Component.translatable(label), btn -> selectTab(tab))
+                    .bounds(left + i * (tabWidth + 4), 22, tabWidth, 18).build());
+            button.setTooltip(Tooltip.create(Component.translatable(label + ".tooltip")));
+            button.active = i != activeTab;
+        }
 
         // 3. Render contents of the currently selected tab
         int contentY = 46;
         switch (activeTab) {
+            case TAB_NARRATION:
+                initNarrationTab(left, contentY, contentWidth, config);
+                break;
             case TAB_SPEECH:
                 initSpeechTab(cx, contentY, config);
                 break;
@@ -82,39 +74,26 @@ public class AccessibilitySettingsScreen extends Screen {
                 break;
         }
 
-        // 4. Bottom Row: Done Button (all tabs)
         int bottomY = this.height - 26;
-        Button doneBtn = addRenderableWidget(Button.builder(
-                CommonComponents.GUI_DONE,
-                btn -> onClose()
-        ).bounds(cx - 100, bottomY, 200, 20).build());
-        doneBtn.setTooltip(Tooltip.create(Component.literal("Сохранить и закрыть (Save & Close)")));
+        addGuideButton(left, bottomY, tabWidth, "mcaccessibility.tab.tutorial", false);
+        addGuideButton(left + tabWidth + 4, bottomY, tabWidth, "mcaccessibility.tab.addons", true);
+        addRenderableWidget(Button.builder(CommonComponents.GUI_DONE, btn -> onClose())
+                .bounds(left + 2 * (tabWidth + 4), bottomY, tabWidth, 20).build());
     }
 
     private void selectTab(int tabIndex) {
         if (tabIndex != activeTab) {
             activeTab = tabIndex;
             rebuildWidgets();
-            String tabTitle;
-            switch (tabIndex) {
-                case TAB_SYNTHESIZER:
-                    tabTitle = Component.translatable("mcaccessibility.tab.synthesizer").getString();
-                    break;
-                case TAB_SPEECH:
-                    tabTitle = Component.translatable("mcaccessibility.tab.speech").getString();
-                    break;
-                default:
-                    tabTitle = "";
-                    break;
-            }
-            SpeechEngine.getInstance().speak("Вкладка: " + tabTitle, true);
+            SpeechEngine.getInstance().speak(Component.translatable(TAB_LABELS[tabIndex]).getString(), true);
         }
     }
 
-    private void openTutorial() {
-        if (this.minecraft != null) {
-            this.minecraft.setScreenAndShow(new TutorialScreen(this));
-        }
+    private void addGuideButton(int x, int y, int width, String label, boolean developerGuide) {
+        Button button = addRenderableWidget(Button.builder(Component.translatable(label),
+                btn -> this.minecraft.setScreenAndShow(new TutorialScreen(this, developerGuide)))
+                .bounds(x, y, width, 20).build());
+        button.setTooltip(Tooltip.create(Component.translatable(label + ".tooltip")));
     }
 
     // ==========================================
@@ -195,94 +174,47 @@ public class AccessibilitySettingsScreen extends Screen {
     // TAB 1: SPEECH SETTINGS
     // ==========================================
     private void initSpeechTab(int cx, int y, AccessibilityConfig config) {
-        // 1. Rate & Volume Sliders (2 columns of 150)
-        RateSlider rateSlider = addRenderableWidget(new RateSlider(cx - 155, y, 150, 20, config.getSpeechRate()));
-        rateSlider.setTooltip(Tooltip.create(Component.translatable("mcaccessibility.speech.rate_tooltip")));
+        RateSlider rate = addRenderableWidget(new RateSlider(cx - 155, y, 150, 20, config.getSpeechRate()));
+        rate.setTooltip(Tooltip.create(Component.translatable("mcaccessibility.speech.rate_tooltip")));
+        VolumeSlider volume = addRenderableWidget(new VolumeSlider(cx + 5, y, 150, 20, config.getSpeechVolume()));
+        volume.setTooltip(Tooltip.create(Component.translatable("mcaccessibility.speech.volume_tooltip")));
 
-        VolumeSlider volumeSlider = addRenderableWidget(new VolumeSlider(cx + 5, y, 150, 20, config.getSpeechVolume()));
-        volumeSlider.setTooltip(Tooltip.create(Component.translatable("mcaccessibility.speech.volume_tooltip")));
-        y += 22;
+        addSpeechToggle(cx - 155, y + 22, 150, "master", config.isMasterEnabled(),
+                enabled -> SpeechEngine.getInstance().setVoiceoverEnabled(enabled, true));
+        addSpeechToggle(cx + 5, y + 22, 150, "interrupt", config.isInterruptOnKeyPress(),
+                config::setInterruptOnKeyPress);
 
-        // 2. Master Toggle & Screen Narration (2 columns of 150)
-        CycleButton<Boolean> masterBtn = addRenderableWidget(CycleButton.onOffBuilder(config.isMasterEnabled()).create(
-                cx - 155, y, 150, 20,
-                Component.translatable("mcaccessibility.speech.master"),
-                (btn, val) -> SpeechEngine.getInstance().setVoiceoverEnabled(val, true)
-        ));
-        masterBtn.setTooltip(Tooltip.create(Component.translatable("mcaccessibility.speech.master_tooltip")));
+        Button advanced = addRenderableWidget(Button.builder(Component.translatable("mcaccessibility.speech.advanced"),
+                btn -> this.minecraft.setScreenAndShow(new AdvancedSettingsScreen(this)))
+                .bounds(cx - 155, y + 46, 150, 20).build());
+        advanced.setTooltip(Tooltip.create(Component.translatable("mcaccessibility.speech.advanced_tooltip")));
+        Button test = addRenderableWidget(Button.builder(Component.translatable("mcaccessibility.gui.test"),
+                btn -> SpeechEngine.getInstance().testSpeech()).bounds(cx + 5, y + 46, 150, 20).build());
+        test.setTooltip(Tooltip.create(Component.translatable("mcaccessibility.gui.test_tooltip")));
+    }
 
-        CycleButton<Boolean> screenBtn = addRenderableWidget(CycleButton.onOffBuilder(config.isScreenNarrationEnabled()).create(
-                cx + 5, y, 150, 20,
-                Component.translatable("mcaccessibility.speech.screen"),
-                (btn, val) -> {
-                    config.setScreenNarrationEnabled(val);
-                    config.save();
-                }
-        ));
-        screenBtn.setTooltip(Tooltip.create(Component.translatable("mcaccessibility.speech.screen_tooltip")));
-        y += 22;
+    private void initNarrationTab(int x, int y, int width, AccessibilityConfig config) {
+        int columnWidth = (width - 6) / 2;
+        int right = x + columnWidth + 6;
+        addSpeechToggle(x, y, columnWidth, "screen", config.isScreenNarrationEnabled(), config::setScreenNarrationEnabled);
+        addSpeechToggle(right, y, columnWidth, "chat", config.isChatNarrationEnabled(), config::setChatNarrationEnabled);
+        addSpeechToggle(x, y + 22, columnWidth, "inventory", config.isInventoryNarrationEnabled(), config::setInventoryNarrationEnabled);
+        addSpeechToggle(right, y + 22, columnWidth, "details", config.isDetailedTooltips(), config::setDetailedTooltips);
+        addSpeechToggle(x, y + 44, columnWidth, "advancements", config.isAdvancementNarrationEnabled(), config::setAdvancementNarrationEnabled);
+        addSpeechToggle(right, y + 44, columnWidth, "hints", config.isHintNarrationEnabled(), config::setHintNarrationEnabled);
+        addSpeechToggle(x, y + 66, columnWidth, "held_item", config.isHeldItemNarrationEnabled(), config::setHeldItemNarrationEnabled);
+        addSpeechToggle(right, y + 66, columnWidth, "f3", config.isF3NarrationEnabled(), config::setF3NarrationEnabled);
+        addSpeechToggle(x, y + 88, columnWidth, "hotkeys", config.isNarrateHotkeys(), config::setNarrateHotkeys);
+    }
 
-        // 3. Inventory Narration & Chat Narration (2 columns of 150)
-        CycleButton<Boolean> invBtn = addRenderableWidget(CycleButton.onOffBuilder(config.isInventoryNarrationEnabled()).create(
-                cx - 155, y, 150, 20,
-                Component.translatable("mcaccessibility.speech.inventory"),
-                (btn, val) -> {
-                    config.setInventoryNarrationEnabled(val);
-                    config.save();
-                }
-        ));
-        invBtn.setTooltip(Tooltip.create(Component.translatable("mcaccessibility.speech.inventory_tooltip")));
-
-        CycleButton<Boolean> chatBtn = addRenderableWidget(CycleButton.onOffBuilder(config.isChatNarrationEnabled()).create(
-                cx + 5, y, 150, 20,
-                Component.translatable("mcaccessibility.speech.chat"),
-                (btn, val) -> {
-                    config.setChatNarrationEnabled(val);
-                    config.save();
-                }
-        ));
-        chatBtn.setTooltip(Tooltip.create(Component.translatable("mcaccessibility.speech.chat_tooltip")));
-        y += 22;
-
-        // 4. F3 Narration & Speech Interrupt on Keypress (2 columns of 150)
-        CycleButton<Boolean> f3Btn = addRenderableWidget(CycleButton.onOffBuilder(config.isF3NarrationEnabled()).create(
-                cx - 155, y, 150, 20,
-                Component.translatable("mcaccessibility.speech.f3"),
-                (btn, val) -> {
-                    config.setF3NarrationEnabled(val);
-                    config.save();
-                }
-        ));
-        f3Btn.setTooltip(Tooltip.create(Component.translatable("mcaccessibility.speech.f3_tooltip")));
-
-        CycleButton<Boolean> interruptBtn = addRenderableWidget(CycleButton.onOffBuilder(config.isInterruptOnKeyPress()).create(
-                cx + 5, y, 150, 20,
-                Component.translatable("mcaccessibility.speech.interrupt"),
-                (btn, val) -> {
-                    config.setInterruptOnKeyPress(val);
-                    config.save();
-                    SpeechEngine.getInstance().speak(val ? "Остановка речи клавишами включена" : "Остановка речи клавишами отключена", true);
-                }
-        ));
-        interruptBtn.setTooltip(Tooltip.create(Component.translatable("mcaccessibility.speech.interrupt_tooltip")));
-        y += 24;
-
-        // 5. Advanced Settings & Test Speech buttons (2 columns of 150)
-        Button advancedBtn = addRenderableWidget(Button.builder(
-                Component.translatable("mcaccessibility.speech.advanced"),
-                btn -> {
-                    if (this.minecraft != null) {
-                        this.minecraft.setScreenAndShow(new AdvancedSettingsScreen(this));
-                    }
-                }
-        ).bounds(cx - 155, y, 150, 20).build());
-        advancedBtn.setTooltip(Tooltip.create(Component.translatable("mcaccessibility.speech.advanced_tooltip")));
-
-        Button testBtn = addRenderableWidget(Button.builder(
-                Component.translatable("mcaccessibility.gui.test"),
-                btn -> SpeechEngine.getInstance().testSpeech()
-        ).bounds(cx + 5, y, 150, 20).build());
-        testBtn.setTooltip(Tooltip.create(Component.translatable("mcaccessibility.gui.test_tooltip")));
+    private void addSpeechToggle(int x, int y, int width, String name, boolean value, Consumer<Boolean> update) {
+        String key = "mcaccessibility.speech." + name;
+        CycleButton<Boolean> button = addRenderableWidget(CycleButton.onOffBuilder(value).create(x, y, width, 20,
+                Component.translatable(key), (widget, enabled) -> {
+                    update.accept(enabled);
+                    AccessibilityConfig.get().save();
+                }));
+        button.setTooltip(Tooltip.create(Component.translatable(key + "_tooltip")));
     }
 
     private void updateDeleteButtonState() {
@@ -359,11 +291,9 @@ public class AccessibilitySettingsScreen extends Screen {
     @Override
     public boolean keyPressed(KeyEvent event) {
         int key = event.key();
-        if (key == InputConstants.KEY_PAGEUP) {
-            selectTab((activeTab - 1 + 2) % 2);
-            return true;
-        } else if (key == InputConstants.KEY_PAGEDOWN) {
-            selectTab((activeTab + 1) % 2);
+        if (key == InputConstants.KEY_PAGEUP || key == InputConstants.KEY_PAGEDOWN) {
+            int direction = key == InputConstants.KEY_PAGEUP ? -1 : 1;
+            selectTab(Math.floorMod(activeTab + direction, TAB_LABELS.length));
             return true;
         }
         return super.keyPressed(event);

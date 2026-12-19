@@ -22,6 +22,7 @@
     "AccessorStatisticsTab",
     "AccessorStatsScreen",
     "AccessorStonecutterScreen",
+    "AccessorTutorialToast",
     "MixinAbstractContainerScreen",
     "MixinAbstractRecipeBookScreen",
     "MixinAbstractStringWidget",
