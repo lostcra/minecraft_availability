@@ -138,7 +138,7 @@ Local builds use the `-dev` version. Release builds require the maintainer's app
 
 **On Windows (PowerShell):**
 ```powershell
-# Build mod JAR (minecraft_availability-0.2.0-dev.6.jar):
+# Build mod JAR (minecraft_availability-0.3.0-dev.1.jar):
 .\compile.ps1
 
 # Build and copy directly into .minecraft/mods:
