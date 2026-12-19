@@ -1,93 +1,91 @@
-# API аддонов Minecraft Availability v1
+# Как создать аддон доступности для Fabric-мода
 
-Клиентские Fabric-моды могут озвучивать свои действия через синтезатор, выбранный игроком, добавлять описания к экранам и предметам, а также делать подписи доступными с клавиатуры. Публичный контракт находится в пакете `com.github.lostcra.mcaccessibility.api`.
+Minecraft Availability отвечает за доступность ванильного Minecraft и предоставляет общую озвучку, настройки игрока и инструменты чтения. Аддон распространяется как отдельный клиентский Fabric-мод. В нём живёт логика для конкретного стороннего мода или для функции, которой пока нет в Minecraft Availability.
 
-## Подключение
+Например, аддон для технологического мода может озвучивать режим машины, сделать её нарисованные подписи доступными по Tab и сообщать о завершении обработки. Minecraft Availability при этом отвечает за вывод речи через выбранный игроком синтезатор.
 
-1. Соберите Minecraft Availability по [инструкции](../README.RU.md#сборка-проекта) или возьмите готовый JAR версии `0.2.0-dev.3` или новее. Используйте сборку для той же версии Minecraft, что и у аддона.
-2. Подключите JAR для компиляции. Например, положите его в `libs` проекта аддона.
+## 1. Подключите зависимости
 
-   ```groovy
-   dependencies {
-       compileOnly files('libs/minecraft_availability-0.2.0-dev.3.jar')
-   }
-   ```
+Возьмите клиентский проект Fabric для той же версии Minecraft, что и у целевого мода. Подключите Minecraft Availability и целевой мод для компиляции. Поместите оба JAR, аддон и их зависимости в тестовый профиль Fabric или добавьте их в среду запуска IDE. Пакеты зависимостей поставляются отдельными JAR.
 
-3. Установите Minecraft Availability, его зависимости и JAR аддона в клиентский профиль Fabric. При запуске из IDE добавьте Minecraft Availability и его зависимости в среду запуска. Объявите зависимость и точку входа в `fabric.mod.json` аддона.
+Пример локальных зависимостей Gradle для условного мода Task Mod:
 
-   ```json
-   {
-     "schemaVersion": 1,
-     "id": "example_accessibility",
-     "version": "1.0.0",
-     "environment": "client",
-     "entrypoints": {
-       "mcaccessibility:accessibility_v1": ["example.accessibility.ExampleAccessibility"]
-     },
-     "depends": {
-       "mcaccessibility": ">=0.2.0-dev.3"
-     }
-   }
-   ```
+```groovy
+dependencies {
+    compileOnly files('libs/minecraft_availability-0.2.0-dev.4.jar')
+    compileOnly files('libs/taskmod-1.0.0.jar')
+}
+```
 
-Аддон и Minecraft Availability распространяются отдельными JAR. Для необязательной интеграции можно указать Minecraft Availability в `suggests` и оставить обращение к его API внутри класса, который загружается только через эту точку входа.
+Укажите точку входа Minecraft Availability и зависимости в `fabric.mod.json` аддона. Версия `0.2.0-dev.4` нужна для `registerScreenLabels`. Аддоны с прежними методами API v1 используют ту же точку входа.
 
-Аддоны, собранные с `0.2.0-dev.2`, по-прежнему подключаются через точку входа v1. Для вызова методов, добавленных в `0.2.0-dev.3`, укажите минимум эту версию.
+```json
+{
+  "schemaVersion": 1,
+  "id": "taskmod_accessibility",
+  "version": "1.0.0",
+  "environment": "client",
+  "entrypoints": {
+    "mcaccessibility:accessibility_v1": ["example.accessibility.TaskModAccessibility"]
+  },
+  "depends": {
+    "mcaccessibility": ">=0.2.0-dev.4",
+    "taskmod": ">=1.0.0"
+  }
+}
+```
 
-## Пример
+Замените ID и диапазон версий Task Mod данными из `fabric.mod.json` целевого мода. Для аддона с несколькими необязательными интеграциями можно указать целевые моды в `suggests`. Поместите код каждой такой интеграции в отдельный класс и загружайте его только после проверки наличия и поддерживаемой версии мода через Fabric Loader. `suggests` служит подсказкой для загрузчика.
+
+## 2. Опишите чужой экран
+
+В примере `MachineScreen` и его методы принадлежат условному Task Mod. Подставьте класс экрана и доступные методы вашего целевого мода. Все вызовы к Minecraft Availability проходят через публичный пакет `com.github.lostcra.mcaccessibility.api`.
 
 ```java
 package example.accessibility;
 
 import com.github.lostcra.mcaccessibility.api.AccessibilityAddon;
 import com.github.lostcra.mcaccessibility.api.AccessibilityApi;
-import com.github.lostcra.mcaccessibility.api.NarrationFeature;
-import net.minecraft.client.gui.screens.Screen;
+import com.github.lostcra.mcaccessibility.api.ScreenLabel;
+import example.taskmod.client.MachineScreen;
+import java.util.List;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.item.Items;
 
-public final class ExampleAccessibility implements AccessibilityAddon {
+public final class TaskModAccessibility implements AccessibilityAddon {
     @Override
     public void initialize(AccessibilityApi api) {
-        api.registerScreenNarration(TaskScreen.class, TaskScreen::getProgress);
-        api.registerItemNarration(Items.CLOCK, stack -> Component.translatableWithFallback(
-                "example_accessibility.clock_hint", "Shows the time of day in the Overworld"));
-    }
+        api.registerScreenNarration(MachineScreen.class, screen ->
+                Component.translatableWithFallback("taskmod_accessibility.machine_status",
+                        "Machine status: %s", screen.statusText()));
 
-    public static final class TaskScreen extends Screen {
-        private final AccessibilityApi api;
-        private final int total;
-        private int completed;
-
-        public TaskScreen(AccessibilityApi api, int total) {
-            super(Component.translatableWithFallback("example_accessibility.tasks", "Tasks"));
-            this.api = api;
-            this.total = total;
-        }
-
-        // Call from the screen's action handler when a task is completed.
-        public void onTaskCompleted() {
-            completed++;
-            api.narrate(NarrationFeature.SCREEN, getProgress(), true);
-        }
-
-        private Component getProgress() {
-            return Component.translatableWithFallback("example_accessibility.progress",
-                    "Completed %s of %s tasks", completed, total);
-        }
+        api.registerScreenLabels(MachineScreen.class, screen -> List.of(
+                new ScreenLabel(screen.modeX(), screen.modeY(), screen.modeWidth(), 14,
+                        Component.translatableWithFallback("taskmod_accessibility.machine_mode",
+                                "Mode: %s", screen.modeText()))));
     }
 }
 ```
 
-Передайте полученный в `initialize` экземпляр API туда, где аддон создаёт экран или обрабатывает действия игрока. Для перевода текста добавьте ключи в ресурсы локализации своего мода.
+Первый поставщик добавляет состояние машины к описанию экрана и чтению по `Ctrl+Alt+R`. Второй включает подпись режима в стандартный обход по Tab и добавляет рамку фокуса. Координаты берите из текущей раскладки экрана в единицах GUI. Minecraft Availability запрашивает подписи после открытия и изменения размера и заменяет ранее добавленные подписи. Код целевого экрана и его обычные элементы остаются под управлением целевого мода.
 
-## Поведение API
+Если целевой мод сам обрабатывает Tab или рисует интерфейс вне обычного экрана Minecraft, используйте его события или API для навигации и вызов `narrate` для речи. Если нужное состояние доступно только через внутренний класс целевого мода, держите Mixin или accessor в аддоне и ограничьте его поддерживаемыми версиями этого мода. Для динамического статуса выбирайте `registerScreenNarration`, который запрашивает значение при чтении.
 
-- Точка входа вызывается на клиенте после загрузки настроек и подготовки синтезатора Minecraft Availability. Регистрируйте поставщиков описаний в `initialize`. Для остальных вызовов используйте тот же экземпляр API в клиентском потоке.
-- `narrate(component, true)` прерывает текущую озвучку. `false` запрашивает озвучку без прерывания, если синтезатор это поддерживает. Главный переключатель озвучки действует и на аддоны. `isNarrationEnabled()` позволяет проверить его перед подготовкой текста.
-- `isNarrationEnabled(feature)` учитывает главный переключатель и настройку выбранной функции. Передайте `CHAT`, `SCREEN`, `INVENTORY`, `ADVANCEMENTS` или `ITEM_DETAILS` в перегрузку `narrate(feature, component, interrupt)`, чтобы выполнить эту проверку при отправке текста. Для `ITEM_DETAILS` также нужны включённые подробные подсказки и озвучка инвентаря.
-- `readCurrentScreen()` запрашивает то же чтение текста, что и `Ctrl+Alt+R`, при следующей отрисовке текущего экрана. Метод возвращает `false`, если экран закрыт или общая озвучка выключена. `stopNarration()` прерывает общее воспроизведение речи мода и аддонов.
-- Поставщик описания получает экземпляр указанного класса экрана или его подкласса. Текст добавляется к обычному описанию, когда для экрана работает автоматическая озвучка. Он также доступен через `Ctrl+Alt+R`, если включена общая озвучка. Запрашивайте актуальное состояние экрана без побочных эффектов и возвращайте `null`, если добавить нечего.
-- `addFocusableText(screen, x, y, width, height, text)` добавляет к нарисованной аддоном подписи рамку фокуса и включает её в стандартную навигацию по Tab. Вызывайте его по одному разу для каждой подписи в `Screen.init()`, в том числе при повторной инициализации после изменения размера окна. Передавайте координаты подписи на экране.
-- Поставщики, зарегистрированные через `registerItemNarration`, получают отдельную копию стопки указанного предмета. Текст добавляется к подробной озвучке слота в инвентаре. Возвращайте `null`, если у конкретной стопки нет дополнительных сведений.
-- Если инициализация аддона завершилась исключением, Minecraft Availability записывает ошибку, а регистрации этого аддона отбрасываются. Ошибка при сборе описания попадает в журнал и отключает вызвавший её поставщик до перезапуска клиента. Остальные поставщики продолжают работать.
+## 3. Выберите точку расширения
+
+| Задача | Метод API |
+| --- | --- |
+| Озвучить состояние или инструкцию на экране | `registerScreenNarration(Screen.class, provider)`. Передайте класс нужного экрана. Поставщик может вернуть `null`, если добавить нечего. |
+| Включить подпись чужого экрана в обход по Tab | `registerScreenLabels(Screen.class, provider)`. Поставщик возвращает список `ScreenLabel`. Пустой список подходит для экрана без дополнительных подписей. |
+| Добавить фокусируемую подпись из кода собственного экрана | `addFocusableText(screen, x, y, width, height, text)` в `Screen.init()`. |
+| Озвучить характеристики предмета стороннего мода | `registerItemNarration(item, provider)`. При подробной озвучке инвентаря поставщик получает копию стопки. |
+| Сообщить о результате действия или событии целевого мода | `narrate(feature, text, interrupt)`. Подключите вызов к событию целевого мода. Например, `NarrationFeature.SCREEN` учитывает настройку озвучки экранов. Для общей речи используйте `narrate(text, interrupt)`. |
+| Привязать чтение к кнопке или клавише | `readCurrentScreen()` запрашивает чтение на следующем кадре, как `Ctrl+Alt+R`. `stopNarration()` запрашивает остановку общей речи. |
+
+Регистрируйте поставщиков внутри `initialize`. Вызовы API выполняйте в клиентском потоке. Для локализации возвращайте `Component.translatable` и храните переводы в ресурсах аддона. Для событий удобно запоминать последнее значение и озвучивать только изменения. Состояние настроек можно проверить через `isNarrationEnabled()` или `isNarrationEnabled(feature)`.
+
+## 4. Проверьте аддон в игре
+
+1. Соберите проект аддона командой `./gradlew build` или `.\gradlew.bat build` на Windows. Установите основной JAR из `build/libs` вместе с Minecraft Availability и целевым модом в один клиентский профиль Fabric.
+2. Откройте целевой экран. Проверьте чтение по `Ctrl+Alt+R`, обход подписей по Tab, изменение размера окна и повторное открытие того же экрана.
+3. Проверьте реакции на выключение общей озвучки и настройки, связанной с вашим расширением. Для предметов проверьте режим подробных подсказок.
+4. При ошибке посмотрите `logs/latest.log`. Minecraft Availability указывает ID аддона. Если поставщик падает во время работы, мод отключает этот поставщик до перезапуска клиента.

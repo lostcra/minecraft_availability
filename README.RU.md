@@ -100,7 +100,7 @@
 
 ## 💻 Руководство для разработчиков (Architecture & Development)
 
-Клиентские Fabric-моды могут использовать [API аддонов](docs/addon-api.md) для озвучки действий, описаний экранов и предметов, а также для добавления фокусируемых подписей.
+Minecraft Availability развивает доступность ванильной игры. Для поддержки экранов, предметов и событий конкретного мода используйте отдельный Fabric-аддон. [Руководство по созданию аддона](docs/addon-api.md)
 
 ### Структура проекта
 Исходный код расположен в `src/main/java/com/github/lostcra/mcaccessibility`:
@@ -136,7 +136,7 @@
 
 **На Windows (PowerShell):**
 ```powershell
-# Собрать JAR-файл мода (minecraft_availability-0.2.0-dev.3.jar):
+# Собрать JAR-файл мода (minecraft_availability-0.2.0-dev.4.jar):
 .\compile.ps1
 
 # Собрать и сразу установить в папку .minecraft/mods:

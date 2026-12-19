@@ -1,6 +1,7 @@
 package com.github.lostcra.mcaccessibility.navigation;
 
 import com.github.lostcra.mcaccessibility.config.AccessibilityConfig;
+import com.github.lostcra.mcaccessibility.api.ScreenLabel;
 import com.github.lostcra.mcaccessibility.integration.AccessibilityAddons;
 import com.github.lostcra.mcaccessibility.mixin.AccessorGuiTextRenderState;
 import com.github.lostcra.mcaccessibility.mixin.AccessorScreen;
@@ -106,8 +107,32 @@ public final class ScreenTextHelper {
 
     public static void addFocusableText(Screen screen, int x, int y, int width, int height, Component text) {
         ReadableTextWidget widget = new ReadableTextWidget(x, y, width, height, () -> text);
+        addFocusableTextWidget(screen, widget);
+    }
+
+    public static void addAddonScreenLabel(Screen screen, ScreenLabel label) {
+        addFocusableTextWidget(screen, new AddonScreenLabelWidget(label));
+    }
+
+    public static void clearAddonScreenLabels(Screen screen) {
+        if (screen.getFocused() instanceof AddonScreenLabelWidget) {
+            screen.setFocused(null);
+        }
+        AccessorScreen access = (AccessorScreen) screen;
+        access.mcaccess$getChildren().removeIf(AddonScreenLabelWidget.class::isInstance);
+        access.mcaccess$getNarratables().removeIf(AddonScreenLabelWidget.class::isInstance);
+        access.mcaccess$getRenderables().removeIf(AddonScreenLabelWidget.class::isInstance);
+    }
+
+    private static void addFocusableTextWidget(Screen screen, ReadableTextWidget widget) {
         registerFocusableWidget(screen, widget);
         ((AccessorScreen) screen).mcaccess$getRenderables().add(widget);
+    }
+
+    private static final class AddonScreenLabelWidget extends ReadableTextWidget {
+        private AddonScreenLabelWidget(ScreenLabel label) {
+            super(label.x(), label.y(), label.width(), label.height(), label::text);
+        }
     }
 
     public static void ensureRenderableTextRegistered(Screen screen, Renderable renderable) {

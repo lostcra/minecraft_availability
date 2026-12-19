@@ -4,9 +4,11 @@ import com.github.lostcra.mcaccessibility.MinecraftAvailabilityMod;
 import com.github.lostcra.mcaccessibility.api.AccessibilityAddon;
 import com.github.lostcra.mcaccessibility.api.AccessibilityApi;
 import com.github.lostcra.mcaccessibility.api.NarrationFeature;
+import com.github.lostcra.mcaccessibility.api.ScreenLabel;
 import com.github.lostcra.mcaccessibility.config.AccessibilityConfig;
 import com.github.lostcra.mcaccessibility.navigation.ScreenTextHelper;
 import com.github.lostcra.mcaccessibility.tts.SpeechEngine;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.entrypoint.EntrypointContainer;
 import net.minecraft.client.Minecraft;
@@ -24,14 +26,15 @@ import java.util.function.Function;
 
 public final class AccessibilityAddons {
     private static final String ENTRYPOINT = "mcaccessibility:accessibility_v1";
-    private static List<ScreenNarration<?>> screenNarrations = List.of();
-    private static Map<Item, List<NarrationProvider<ItemStack>>> itemNarrations = Map.of();
+    private static List<ScreenProvider<?, String>> screenNarrations = List.of();
+    private static Map<Item, List<AddonProvider<ItemStack, String>>> itemNarrations = Map.of();
 
     private AccessibilityAddons() {}
 
     public static void initialize() {
-        List<ScreenNarration<?>> screens = new ArrayList<>();
-        Map<Item, List<NarrationProvider<ItemStack>>> items = new HashMap<>();
+        List<ScreenProvider<?, String>> screens = new ArrayList<>();
+        List<ScreenProvider<?, List<ScreenLabel>>> labels = new ArrayList<>();
+        Map<Item, List<AddonProvider<ItemStack, String>>> items = new HashMap<>();
         for (EntrypointContainer<AccessibilityAddon> entry : FabricLoader.getInstance()
                 .getEntrypointContainers(ENTRYPOINT, AccessibilityAddon.class)) {
             String modId = entry.getProvider().getMetadata().getId();
@@ -39,6 +42,7 @@ public final class AccessibilityAddons {
             try {
                 entry.getEntrypoint().initialize(api);
                 screens.addAll(api.screens);
+                labels.addAll(api.labels);
                 api.items.forEach((item, providers) ->
                         items.computeIfAbsent(item, unused -> new ArrayList<>()).addAll(providers));
             } catch (RuntimeException | LinkageError error) {
@@ -46,11 +50,30 @@ public final class AccessibilityAddons {
             } finally {
                 api.registering = false;
                 api.screens.clear();
+                api.labels.clear();
                 api.items.clear();
             }
         }
         screenNarrations = List.copyOf(screens);
         itemNarrations = Map.copyOf(items);
+        if (!labels.isEmpty()) {
+            List<ScreenProvider<?, List<ScreenLabel>>> providers = List.copyOf(labels);
+            ScreenEvents.BEFORE_INIT.register((client, screen, width, height) -> {
+                if (providers.stream().anyMatch(provider -> provider.matches(screen))) {
+                    ScreenTextHelper.clearAddonScreenLabels(screen);
+                }
+            });
+            ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
+                for (ScreenProvider<?, List<ScreenLabel>> provider : providers) {
+                    List<ScreenLabel> result = provider.get(screen);
+                    if (result != null) {
+                        for (ScreenLabel label : result) {
+                            ScreenTextHelper.addAddonScreenLabel(screen, label);
+                        }
+                    }
+                }
+            });
+        }
     }
 
     public static List<String> collectScreenNarration(Screen screen) {
@@ -58,28 +81,35 @@ public final class AccessibilityAddons {
             return List.of();
         }
         List<String> text = new ArrayList<>();
-        for (ScreenNarration<?> narration : screenNarrations) {
-            narration.collect(screen, text);
+        for (ScreenProvider<?, String> narration : screenNarrations) {
+            String result = narration.get(screen);
+            if (result != null) {
+                text.add(result);
+            }
         }
         return text;
     }
 
     public static List<String> collectItemNarration(ItemStack stack) {
-        List<NarrationProvider<ItemStack>> providers = itemNarrations.get(stack.getItem());
+        List<AddonProvider<ItemStack, String>> providers = itemNarrations.get(stack.getItem());
         if (providers == null) {
             return List.of();
         }
         List<String> text = new ArrayList<>();
-        for (NarrationProvider<ItemStack> provider : providers) {
-            provider.collect(stack.copy(), text);
+        for (AddonProvider<ItemStack, String> provider : providers) {
+            String result = provider.get(stack.copy());
+            if (result != null) {
+                text.add(result);
+            }
         }
         return text;
     }
 
     private static final class AddonApi implements AccessibilityApi {
         private final String modId;
-        private final List<ScreenNarration<?>> screens = new ArrayList<>();
-        private final Map<Item, List<NarrationProvider<ItemStack>>> items = new HashMap<>();
+        private final List<ScreenProvider<?, String>> screens = new ArrayList<>();
+        private final List<ScreenProvider<?, List<ScreenLabel>>> labels = new ArrayList<>();
+        private final Map<Item, List<AddonProvider<ItemStack, String>>> items = new HashMap<>();
         private boolean registering = true;
 
         private AddonApi(String modId) {
@@ -132,8 +162,18 @@ public final class AccessibilityAddons {
         public <S extends Screen> void registerScreenNarration(Class<S> screenType, Function<S, Component> provider) {
             requireRegistration();
             Objects.requireNonNull(screenType, "screenType");
-            screens.add(new ScreenNarration<>(screenType, new NarrationProvider<>(modId,
-                    screenType.getName(), Objects.requireNonNull(provider, "provider"))));
+            Objects.requireNonNull(provider, "provider");
+            screens.add(new ScreenProvider<>(screenType, new AddonProvider<>(modId, screenType.getName(),
+                    screen -> narrationText(provider.apply(screen)))));
+        }
+
+        @Override
+        public <S extends Screen> void registerScreenLabels(Class<S> screenType, Function<S, List<ScreenLabel>> provider) {
+            requireRegistration();
+            Objects.requireNonNull(screenType, "screenType");
+            Objects.requireNonNull(provider, "provider");
+            labels.add(new ScreenProvider<>(screenType, new AddonProvider<>(modId, screenType.getName() + " labels",
+                    screen -> List.copyOf(provider.apply(screen)))));
         }
 
         @Override
@@ -142,49 +182,53 @@ public final class AccessibilityAddons {
             Objects.requireNonNull(item, "item");
             Objects.requireNonNull(provider, "provider");
             items.computeIfAbsent(item, unused -> new ArrayList<>())
-                    .add(new NarrationProvider<>(modId, item.toString(), provider));
+                    .add(new AddonProvider<>(modId, item.toString(), stack -> narrationText(provider.apply(stack))));
         }
 
         private void requireRegistration() {
             if (!registering) {
-                throw new IllegalStateException("Narration providers must be registered during add-on initialization");
+                throw new IllegalStateException("Providers must be registered during add-on initialization");
             }
         }
     }
 
-    private record ScreenNarration<S extends Screen>(Class<S> screenType, NarrationProvider<S> provider) {
-        private void collect(Screen screen, List<String> text) {
-            if (screenType.isInstance(screen)) {
-                provider.collect(screenType.cast(screen), text);
-            }
+    private static String narrationText(Component component) {
+        return component == null ? null : component.getString().trim();
+    }
+
+    private record ScreenProvider<S extends Screen, R>(Class<S> screenType, AddonProvider<S, R> provider) {
+        private boolean matches(Screen screen) {
+            return screenType.isInstance(screen);
+        }
+
+        private R get(Screen screen) {
+            return matches(screen) ? provider.get(screenType.cast(screen)) : null;
         }
     }
 
-    private static final class NarrationProvider<T> {
+    private static final class AddonProvider<T, R> {
         private final String modId;
         private final String description;
-        private final Function<T, Component> provider;
+        private final Function<T, R> provider;
         private boolean failed;
 
-        private NarrationProvider(String modId, String description, Function<T, Component> provider) {
+        private AddonProvider(String modId, String description, Function<T, R> provider) {
             this.modId = modId;
             this.description = description;
             this.provider = provider;
         }
 
-        private void collect(T value, List<String> text) {
+        private R get(T value) {
             if (failed) {
-                return;
+                return null;
             }
             try {
-                Component result = provider.apply(value);
-                if (result != null) {
-                    text.add(result.getString().trim());
-                }
+                return provider.apply(value);
             } catch (RuntimeException | LinkageError error) {
                 failed = true;
-                MinecraftAvailabilityMod.LOGGER.error("Disabled narration provider from {} for {}",
+                MinecraftAvailabilityMod.LOGGER.error("Disabled accessibility provider from {} for {}",
                         modId, description, error);
+                return null;
             }
         }
     }

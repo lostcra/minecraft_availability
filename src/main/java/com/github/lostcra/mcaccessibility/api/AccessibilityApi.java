@@ -5,6 +5,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
+import java.util.List;
 import java.util.function.Function;
 
 /**
@@ -56,6 +57,15 @@ public interface AccessibilityApi {
      * when there is no text to contribute.
      */
     <S extends Screen> void registerScreenNarration(Class<S> screenType, Function<S, Component> provider);
+
+    /**
+     * Supplies keyboard-focusable labels for matching screens, including subclasses.
+     * Register during {@link AccessibilityAddon#initialize}. The provider is called
+     * after the screen is initialized or resized, so coordinates can use its current
+     * layout. Return an empty list when there are no labels. The mod replaces the
+     * previous labels from these providers whenever the layout is collected again.
+     */
+    <S extends Screen> void registerScreenLabels(Class<S> screenType, Function<S, List<ScreenLabel>> provider);
 
     /**
      * Adds supplementary text for stacks of the given item during detailed inventory
