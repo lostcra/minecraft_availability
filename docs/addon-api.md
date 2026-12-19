@@ -12,7 +12,7 @@ Minecraft Availability отвечает за доступность ваниль
 
 ```groovy
 dependencies {
-    compileOnly files('libs/minecraft_availability-0.3.0-dev.1.jar')
+    compileOnly files('libs/minecraft_availability-0.3.1-dev.1.jar')
     compileOnly files('libs/taskmod-1.0.0.jar')
 }
 ```

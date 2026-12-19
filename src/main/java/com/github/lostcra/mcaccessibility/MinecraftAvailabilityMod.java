@@ -38,7 +38,7 @@ public class MinecraftAvailabilityMod implements ClientModInitializer {
         // Register client commands
         AccessibilityCommands.register();
 
-        ClientTickEvents.END_CLIENT_TICK.register(new HeldItemNarration()::tick);
+        ClientTickEvents.END_CLIENT_TICK.register(HeldItemNarration::tick);
         AccessibilityAddons.initialize();
 
         LOGGER.info("Minecraft Availability Mod initialized successfully.");

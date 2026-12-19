@@ -7,6 +7,7 @@ import com.github.lostcra.mcaccessibility.tts.SpeechEngine;
 import net.minecraft.advancements.AdvancementHolder;
 import net.minecraft.advancements.AdvancementProgress;
 import net.minecraft.advancements.DisplayInfo;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.advancements.AdvancementTab;
 import net.minecraft.client.gui.screens.advancements.AdvancementWidget;
 import net.minecraft.client.gui.screens.advancements.AdvancementsScreen;
@@ -22,11 +23,15 @@ public class AdvancementNavigator {
     private static WeakReference<AdvancementWidget> selectedWidgetRef = new WeakReference<>(null);
     private static WeakReference<AdvancementWidget> lastHoveredWidgetRef = new WeakReference<>(null);
     private static WeakReference<AdvancementTab> lastTabRef = new WeakReference<>(null);
+    private static double lastMouseX;
+    private static double lastMouseY;
+    private static boolean keyboardFocus;
 
     public static void onScreenClosed() {
         selectedWidgetRef = new WeakReference<>(null);
         lastHoveredWidgetRef = new WeakReference<>(null);
         lastTabRef = new WeakReference<>(null);
+        keyboardFocus = false;
     }
 
     public static void onTick(AdvancementsScreen screen) {
@@ -34,6 +39,22 @@ public class AdvancementNavigator {
         AccessorAdvancementsScreen acc = (AccessorAdvancementsScreen) screen;
         AdvancementTab tab = acc.mcaccess$getSelectedTab();
         if (tab == null) return;
+        if (tab != lastTabRef.get()) {
+            keyboardFocus = false;
+            announceTab(tab, "mcaccessibility.navigation.tab");
+            return;
+        }
+
+        Minecraft client = Minecraft.getInstance();
+        double mouseX = client.mouseHandler.getScaledXPos(client.getWindow());
+        double mouseY = client.mouseHandler.getScaledYPos(client.getWindow());
+        if (mouseX != lastMouseX || mouseY != lastMouseY) {
+            keyboardFocus = false;
+        }
+        lastMouseX = mouseX;
+        lastMouseY = mouseY;
+        if (keyboardFocus) return;
+
         AdvancementWidget hovered = ((AccessorAdvancementTab) tab).mcaccess$getHovered();
         if (hovered != lastHoveredWidgetRef.get()) {
             lastHoveredWidgetRef = new WeakReference<>(hovered);
@@ -42,6 +63,21 @@ public class AdvancementNavigator {
                 announceWidget(hovered, true);
             }
         }
+    }
+
+    public static void onMouseClicked() {
+        if (keyboardFocus) {
+            keyboardFocus = false;
+            lastHoveredWidgetRef.clear();
+        }
+    }
+
+    private static void focusKeyboard() {
+        Minecraft client = Minecraft.getInstance();
+        lastMouseX = client.mouseHandler.getScaledXPos(client.getWindow());
+        lastMouseY = client.mouseHandler.getScaledYPos(client.getWindow());
+        keyboardFocus = true;
+        lastHoveredWidgetRef.clear();
     }
 
     public static void onScreenOpened(AdvancementsScreen screen) {
@@ -54,18 +90,11 @@ public class AdvancementNavigator {
                 acc.mcaccess$setSelectedTab(tab);
             }
         }
-        lastTabRef = new WeakReference<>(tab);
-        lastHoveredWidgetRef = new WeakReference<>(null);
         if (tab != null) {
-            String tabName = tab.getTitle().getString();
-            AccessorAdvancementTab tabAcc = (AccessorAdvancementTab) tab;
-            AdvancementWidget root = tabAcc.mcaccess$getRoot();
-            selectedWidgetRef = new WeakReference<>(root);
-            String prefix = Component.translatable("mcaccessibility.advancements.opened", tabName).getString();
-            String body = root != null ? buildAnnouncement(root) : "";
-            SpeechEngine.getInstance().speak(body.isEmpty() ? prefix : prefix + ". " + body, true);
+            focusKeyboard();
+            announceTab(tab, "mcaccessibility.advancements.opened");
         } else {
-            selectedWidgetRef = new WeakReference<>(null);
+            onScreenClosed();
             SpeechEngine.getInstance().speak(Component.translatable("mcaccessibility.advancements.empty").getString(), true);
         }
     }
@@ -84,15 +113,18 @@ public class AdvancementNavigator {
         int nextIdx = forward ? (curIdx + 1) % tabList.size() : (curIdx - 1 + tabList.size()) % tabList.size();
         AdvancementTab nextTab = tabList.get(nextIdx);
         acc.mcaccess$setSelectedTab(nextTab);
-        lastTabRef = new WeakReference<>(nextTab);
-        lastHoveredWidgetRef = new WeakReference<>(null);
+        focusKeyboard();
+        announceTab(nextTab, "mcaccessibility.navigation.tab");
+    }
 
-        String tabName = nextTab.getTitle().getString();
-        AccessorAdvancementTab tabAcc = (AccessorAdvancementTab) nextTab;
+    private static void announceTab(AdvancementTab tab, String prefixKey) {
+        lastTabRef = new WeakReference<>(tab);
+        lastHoveredWidgetRef = new WeakReference<>(null);
+        AccessorAdvancementTab tabAcc = (AccessorAdvancementTab) tab;
         AdvancementWidget root = tabAcc.mcaccess$getRoot();
         selectedWidgetRef = new WeakReference<>(root);
-        String prefix = Component.translatable("mcaccessibility.navigation.tab", tabName).getString();
-        String body = root != null ? buildAnnouncement(root) : "";
+        String prefix = Component.translatable(prefixKey, tab.getTitle()).getString();
+        String body = buildAnnouncement(root);
         SpeechEngine.getInstance().speak(body.isEmpty() ? prefix : prefix + ". " + body, true);
     }
 
@@ -100,6 +132,7 @@ public class AdvancementNavigator {
         AccessorAdvancementsScreen acc = (AccessorAdvancementsScreen) screen;
         AdvancementTab tab = acc.mcaccess$getSelectedTab();
         if (tab == null) return;
+        focusKeyboard();
 
         if (tab != lastTabRef.get()) {
             lastTabRef = new WeakReference<>(tab);
@@ -180,11 +213,14 @@ public class AdvancementNavigator {
         return best;
     }
 
-    public static void repeatCurrent() {
+    public static void repeatCurrent(AdvancementsScreen screen) {
         AdvancementWidget current = selectedWidgetRef.get();
-        if (current != null) {
-            announceWidget(current, true);
+        if (current == null || ((AccessorAdvancementsScreen) screen).mcaccess$getSelectedTab() != lastTabRef.get()) {
+            onScreenOpened(screen);
+            return;
         }
+        focusKeyboard();
+        announceWidget(current, true);
     }
 
     public static void announceCompleted(AdvancementHolder holder) {
@@ -192,7 +228,7 @@ public class AdvancementNavigator {
         holder.value().display().ifPresent(display -> {
             String header = display.type().getDisplayName().getString().trim();
             String title = display.title() != null ? display.title().getString().trim() : "";
-            String desc = display.description() != null ? display.description().getString().trim() : "";
+            String desc = display.description() != null ? normalizeDescription(display.description().getString()) : "";
 
             StringBuilder sb = new StringBuilder();
             if (!header.isEmpty()) {
@@ -230,7 +266,7 @@ public class AdvancementNavigator {
             sb.append(title).append(". ");
         }
 
-        String description = display.description() != null ? display.description().getString().trim() : "";
+        String description = display.description() != null ? normalizeDescription(display.description().getString()) : "";
         if (description.isEmpty()) {
             description = extractWrappedDescription(widget);
         }
@@ -273,6 +309,10 @@ public class AdvancementNavigator {
                 return true;
             });
         }
-        return sb.toString().trim();
+        return normalizeDescription(sb.toString());
+    }
+
+    private static String normalizeDescription(String text) {
+        return text.replaceAll("[\\s\\p{Z}]+", " ").trim();
     }
 }

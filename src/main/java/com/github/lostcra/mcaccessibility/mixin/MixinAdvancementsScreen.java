@@ -5,6 +5,7 @@ import com.github.lostcra.mcaccessibility.navigation.AdvancementNavigator;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.gui.screens.advancements.AdvancementsScreen;
 import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -33,6 +34,11 @@ public class MixinAdvancementsScreen {
     @Inject(method = "removed", at = @At("HEAD"))
     private void onRemoved(CallbackInfo ci) {
         AdvancementNavigator.onScreenClosed();
+    }
+
+    @Inject(method = "mouseClicked", at = @At("HEAD"))
+    private void onMouseClicked(MouseButtonEvent event, boolean doubleClick, CallbackInfoReturnable<Boolean> cir) {
+        AdvancementNavigator.onMouseClicked();
     }
 
     @Inject(method = "keyPressed", at = @At("HEAD"), cancellable = true)
@@ -76,7 +82,7 @@ public class MixinAdvancementsScreen {
 
         if (event.isConfirmation() || event.key() == InputConstants.KEY_SPACE || event.key() == InputConstants.KEY_RETURN
                 || event.key() == InputConstants.KEY_R || event.keycode() == InputConstants.KEYCODE_R) {
-            AdvancementNavigator.repeatCurrent();
+            AdvancementNavigator.repeatCurrent(screen);
             cir.setReturnValue(true);
         }
     }

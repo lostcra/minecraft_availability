@@ -37,6 +37,11 @@ public abstract class MixinScreen {
     @Inject(method = "shouldRunNarration", at = @At("HEAD"), cancellable = true)
     private void onShouldRunNarration(CallbackInfoReturnable<Boolean> cir) {
         AccessibilityConfig config = AccessibilityConfig.get();
+        if ((Object) this instanceof AdvancementsScreen && config.isMasterEnabled()
+                && config.isAdvancementNarrationEnabled()) {
+            cir.setReturnValue(false);
+            return;
+        }
         if (config.isMasterEnabled() && config.isScreenNarrationEnabled()) {
             cir.setReturnValue(true);
         }

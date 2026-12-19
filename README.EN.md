@@ -71,8 +71,8 @@ Supports three speech synthesizer backends:
 ### 6. Inventory & Menu Accessibility
 * **Inventory**. Arrow keys follow the layout. `Up/Down` can also move between the container, inventory and hotbar. `Tab/Shift+Tab` switch groups and restore each group's last selected slot. Use `Space/Enter` to pick up or place items, `Shift+Space` for quick move and `R` to repeat the slot description. A border marks keyboard focus, which stays in place while the mouse is still.
 * **Crafting tables and furnaces**. Tab moves through inventory, work slots, the recipe book and the hotbar in that order.
-* **What to read**. Settings let you independently control narration for screens, chat, inventory, item details, advancements, recipe unlocks and tutorial tips, the main-hand item, the F3 summary and shortcut feedback. The settings screen also links to the player and add-on guides.
-* **Advancements**: `Tab / Shift+Tab` for switching tabs, Arrow keys for tree navigation (`Right` child, `Left` parent, `Up/Down` siblings), status and progress narration.
+* **What to read**. Settings let you independently control narration for screens, chat, inventory, item details, advancements, Minecraft tips, the F3 summary and shortcut feedback. Hands and equipment reads hotbar selections, offhand changes and newly equipped items. Settings also links to the player and add-on guides.
+* **Advancements**. `Tab / Shift+Tab` switches tabs. Right and Left move to the child and parent, and Up and Down move between neighboring entries. `R` or `Ctrl+Alt+R` repeats the selected advancement's title, requirements and progress.
 * **F3 Debug Menu**: Announces X Y Z coordinates, facing direction, biome, light level, targeted block/entity, and world day.
 
 ---
@@ -138,7 +138,7 @@ Local builds use the `-dev` version. Release builds require the maintainer's app
 
 **On Windows (PowerShell):**
 ```powershell
-# Build mod JAR (minecraft_availability-0.3.0-dev.1.jar):
+# Build mod JAR (minecraft_availability-0.3.1-dev.1.jar):
 .\compile.ps1
 
 # Build and copy directly into .minecraft/mods:

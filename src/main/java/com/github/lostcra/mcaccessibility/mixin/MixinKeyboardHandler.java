@@ -2,11 +2,13 @@ package com.github.lostcra.mcaccessibility.mixin;
 
 import com.github.lostcra.mcaccessibility.config.AccessibilityConfig;
 import com.github.lostcra.mcaccessibility.config.AccessibilityConfigScreen;
+import com.github.lostcra.mcaccessibility.navigation.AdvancementNavigator;
 import com.github.lostcra.mcaccessibility.navigation.InventoryNavigator;
 import com.github.lostcra.mcaccessibility.tts.SpeechEngine;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyboardHandler;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.advancements.AdvancementsScreen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.input.KeyEvent;
 import org.spongepowered.asm.mixin.Final;
@@ -83,7 +85,12 @@ public class MixinKeyboardHandler {
 
                 if (key == InputConstants.KEY_R || code == InputConstants.KEYCODE_R) {
                     if (minecraft.gui != null && minecraft.gui.screen() != null) {
-                        com.github.lostcra.mcaccessibility.navigation.ScreenTextHelper.requestReadCurrentScreen(minecraft);
+                        if (minecraft.gui.screen() instanceof AdvancementsScreen advancements
+                                && config.isMasterEnabled() && config.isAdvancementNarrationEnabled()) {
+                            AdvancementNavigator.repeatCurrent(advancements);
+                        } else {
+                            com.github.lostcra.mcaccessibility.navigation.ScreenTextHelper.requestReadCurrentScreen(minecraft);
+                        }
                         ci.cancel();
                         return;
                     }

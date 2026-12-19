@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "mcaccessibility",
-  "version": "0.3.0-dev.1",
+  "version": "0.3.1-dev.1",
   "name": "Minecraft Availability",
   "description": "Accessibility mod for Minecraft providing screen narration, inventory reading, advancements navigation, and customizable speech synthesizer.",
   "authors": [

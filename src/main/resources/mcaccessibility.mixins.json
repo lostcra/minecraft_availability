@@ -39,6 +39,7 @@
     "MixinDebugOptionsScreen",
     "MixinDebugScreenEntryList",
     "MixinEditBox",
+    "MixinEquippable",
     "MixinErrorScreen",
     "MixinGameNarrator",
     "MixinGenericWaitingScreen",
