@@ -4,11 +4,13 @@ import com.github.lostcra.mcaccessibility.config.AccessibilityConfig;
 import com.github.lostcra.mcaccessibility.integration.AccessibilityAddons;
 import com.github.lostcra.mcaccessibility.mixin.AccessorAbstractContainerScreen;
 import com.github.lostcra.mcaccessibility.mixin.AccessorAnvilScreen;
+import com.github.lostcra.mcaccessibility.mixin.AccessorCreativeModeInventoryScreen;
 import com.github.lostcra.mcaccessibility.tts.SpeechEngine;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.AbstractRecipeBookScreen;
 import net.minecraft.client.gui.screens.inventory.AnvilScreen;
+import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.gui.screens.inventory.StonecutterScreen;
 import net.minecraft.client.resources.language.I18n;
@@ -21,6 +23,7 @@ import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.inventory.NonInteractiveResultSlot;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.CreativeModeTabs;
 
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
@@ -37,7 +40,9 @@ public class InventoryNavigator {
         RECIPE_BOOK,
         STONECUTTER_RECIPES,
         WORKSTATION_OPTIONS,
-        ANVIL_NAME
+        ANVIL_NAME,
+        CREATIVE_TABS,
+        CREATIVE_SEARCH
     }
 
     public record NavBlock(String id, String label, BlockType type, List<Slot> slots) {}
@@ -50,6 +55,8 @@ public class InventoryNavigator {
     private static boolean keyboardFocus;
     private static boolean shiftPressedAlone = false;
     private static final String ANVIL_NAME_BLOCK = "anvil_name";
+    private static final String CREATIVE_TABS_BLOCK = "creative_tabs";
+    private static final String CREATIVE_SEARCH_BLOCK = "creative_search";
 
     public static void onScreenOpened(AbstractContainerScreen<?> screen) {
         if (openScreen.get() == screen) return;
@@ -63,6 +70,12 @@ public class InventoryNavigator {
         RecipeBookNavigator.reset();
         StonecutterNavigator.reset();
         WorkstationOptions.reset();
+        if (screen instanceof CreativeModeInventoryScreen creative && keyboardFocus) {
+            currentBlockId = CREATIVE_TABS_BLOCK;
+            clearCreativeSearchFocus(creative);
+            announceCreativeTab();
+            return;
+        }
         String screenTitle = screen.getTitle().getString();
         String title = I18n.get("mcaccessibility.inventory.container", screenTitle);
         AbstractContainerMenu menu = screen.getMenu();
@@ -106,7 +119,65 @@ public class InventoryNavigator {
         return (screen instanceof AbstractRecipeBookScreen<?> && RecipeBookNavigator.isActive())
                 || (screen instanceof StonecutterScreen && StonecutterNavigator.isActive())
                 || WorkstationOptions.hasFocus(screen)
+                || (screen instanceof CreativeModeInventoryScreen creative
+                    && (hasCreativeTabsFocus(creative) || hasCreativeSearchFocus(creative)))
                 || (screen instanceof AnvilScreen && screen.getFocused() instanceof EditBox);
+    }
+
+    public static boolean hasCreativeTabsFocus(CreativeModeInventoryScreen screen) {
+        return keyboardFocus && openScreen.get() == screen && CREATIVE_TABS_BLOCK.equals(currentBlockId)
+                && AccessibilityConfig.get().isKeyboardInventoryNav();
+    }
+
+    public static boolean hasCreativeSearchFocus(CreativeModeInventoryScreen screen) {
+        EditBox search = ((AccessorCreativeModeInventoryScreen) screen).mcaccess$getSearchBox();
+        return search != null && search.visible && search.isFocused();
+    }
+
+    public static void clearCreativeSearchFocus(CreativeModeInventoryScreen screen) {
+        EditBox search = ((AccessorCreativeModeInventoryScreen) screen).mcaccess$getSearchBox();
+        if (search == null) return;
+        search.setCanLoseFocus(true);
+        search.setFocused(false);
+        if (screen.getFocused() == search) screen.setFocused(null);
+    }
+
+    public static void onCreativeTabChanged(CreativeModeInventoryScreen screen, boolean keepTabsFocus) {
+        if (openScreen.get() != screen) return;
+        lastSlotByBlock.clear();
+        lastAnnouncedSlotRef.clear();
+        selectedIndex = -1;
+        keyboardFocus = keepTabsFocus;
+        currentBlockId = keepTabsFocus ? CREATIVE_TABS_BLOCK : null;
+        if (keepTabsFocus) clearCreativeSearchFocus(screen);
+        announceCreativeTab();
+    }
+
+    public static void announceCreativeTab() {
+        if (AccessibilityConfig.get().isInventoryNarrationEnabled()) {
+            SpeechEngine.getInstance().speak(I18n.get("mcaccessibility.navigation.tab",
+                    AccessorCreativeModeInventoryScreen.mcaccess$getSelectedTab().getDisplayName().getString()), true);
+        }
+    }
+
+    public static boolean hasCreativeResults(CreativeModeInventoryScreen screen) {
+        return ((AccessorAbstractContainerScreen) screen).mcaccess$getMenu().slots.stream()
+                .anyMatch(slot -> !(slot.container instanceof Inventory) && slot.isActive() && slot.hasItem());
+    }
+
+    public static void onCreativeCatalogScrolled(CreativeModeInventoryScreen screen) {
+        AbstractContainerMenu menu = ((AccessorAbstractContainerScreen) screen).mcaccess$getMenu();
+        Slot selected = getSelectedSlot(menu);
+        if (selected == null || (!(selected.container instanceof Inventory) && !selected.hasItem())) {
+            for (NavBlock block : getBlocks(screen, menu)) {
+                if ("container".equals(block.id())) {
+                    keyboardFocus = true;
+                    focusSlot(screen, menu, block, block.slots().getFirst(), "");
+                    return;
+                }
+            }
+        }
+        repeatCurrent(screen);
     }
 
     public static void onSlotHoverChanged(AbstractContainerScreen<?> screen, Slot newSlot) {
@@ -173,6 +244,9 @@ public class InventoryNavigator {
 
         List<NavBlock> blocks = getBlocks(screen, menu);
         if (blocks.isEmpty()) return;
+        if (screen instanceof CreativeModeInventoryScreen creative && hasCreativeSearchFocus(creative)) {
+            currentBlockId = CREATIVE_SEARCH_BLOCK;
+        }
 
         int currentIdx = -1;
         for (int i = 0; i < blocks.size(); i++) {
@@ -229,6 +303,26 @@ public class InventoryNavigator {
         currentBlockId = target.id();
         keyboardFocus = true;
 
+        if (screen instanceof CreativeModeInventoryScreen creative) {
+            if (target.type() == BlockType.CREATIVE_SEARCH) {
+                EditBox search = ((AccessorCreativeModeInventoryScreen) creative).mcaccess$getSearchBox();
+                if (search != null) {
+                    creative.setFocused(search);
+                    search.setFocused(true);
+                    if (AccessibilityConfig.get().isInventoryNarrationEnabled()) {
+                        SpeechEngine.getInstance().speak(search.getMessage().getString()
+                                + (search.getValue().isBlank() ? "" : ". " + search.getValue()), true);
+                    }
+                }
+                return;
+            }
+            clearCreativeSearchFocus(creative);
+            if (target.type() == BlockType.CREATIVE_TABS) {
+                announceCreativeTab();
+                return;
+            }
+        }
+
         if (target.type() == BlockType.RECIPE_BOOK && screen instanceof AbstractRecipeBookScreen<?> rbs) {
             RecipeBookNavigator.enterRecipeBook(rbs, forward);
             return;
@@ -282,14 +376,23 @@ public class InventoryNavigator {
         List<NavBlock> blocks = new ArrayList<>();
         List<Slot> hotbar = new ArrayList<>();
         Comparator<Slot> byPos = Comparator.comparingInt((Slot s) -> s.y).thenComparingInt(s -> s.x);
+        boolean creativeInventory = screen instanceof CreativeModeInventoryScreen creative && creative.isInventoryOpen();
+        Slot trash = creativeInventory
+                ? ((AccessorCreativeModeInventoryScreen) screen).mcaccess$getDestroyItemSlot() : null;
+        if (screen instanceof CreativeModeInventoryScreen) {
+            blocks.add(new NavBlock(CREATIVE_TABS_BLOCK, "", BlockType.CREATIVE_TABS, List.of()));
+            if (AccessorCreativeModeInventoryScreen.mcaccess$getSelectedTab() == CreativeModeTabs.searchTab()) {
+                blocks.add(new NavBlock(CREATIVE_SEARCH_BLOCK, "", BlockType.CREATIVE_SEARCH, List.of()));
+            }
+        }
 
-        if (screen instanceof InventoryScreen || menu instanceof InventoryMenu) {
+        if (screen instanceof InventoryScreen || menu instanceof InventoryMenu || creativeInventory) {
             List<Slot> inventorySlots = new ArrayList<>();
             List<Slot> craftingSlots = new ArrayList<>();
             List<Slot> armorOffhandSlots = new ArrayList<>();
 
             for (Slot slot : menu.slots) {
-                if (!slot.isActive()) continue;
+                if (!slot.isActive() || (creativeInventory && (slot == trash || slot.x < 0 || slot.y < 0))) continue;
                 if (slot.container instanceof Inventory) {
                     int cSlot = slot.getContainerSlot();
                     if (Inventory.isHotbarSlot(cSlot)) {
@@ -330,7 +433,7 @@ public class InventoryNavigator {
                     } else {
                         inventorySlots.add(slot);
                     }
-                } else {
+                } else if (!(screen instanceof CreativeModeInventoryScreen) || slot.hasItem()) {
                     containerSlots.add(slot);
                 }
             }
@@ -363,6 +466,9 @@ public class InventoryNavigator {
         if (!hotbar.isEmpty()) {
             hotbar.sort(byPos);
             blocks.add(new NavBlock("hotbar", tr("mcaccessibility.block.hotbar"), BlockType.SLOTS, hotbar));
+        }
+        if (trash != null && trash.isActive() && menu.slots.contains(trash)) {
+            blocks.add(new NavBlock("creative_trash", tr("inventory.binSlot"), BlockType.SLOTS, List.of(trash)));
         }
 
         return blocks;
@@ -525,7 +631,10 @@ public class InventoryNavigator {
 
         StringBuilder sb = new StringBuilder();
         if (!prefix.isEmpty()) sb.append(prefix).append(". ");
-        sb.append(getSlotLabel(menu, slot)).append(". ");
+        String label = screen instanceof CreativeModeInventoryScreen
+                && ((AccessorCreativeModeInventoryScreen) screen).mcaccess$getDestroyItemSlot() == slot
+                ? tr("inventory.binSlot") : getSlotLabel(menu, slot);
+        sb.append(label).append(". ");
 
         if (slot.hasItem()) {
             ItemStack stack = slot.getItem();

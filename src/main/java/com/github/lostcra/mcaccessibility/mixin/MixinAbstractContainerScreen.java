@@ -9,6 +9,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.AbstractRecipeBookScreen;
+import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
 import net.minecraft.client.gui.screens.inventory.StonecutterScreen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -33,6 +34,7 @@ public class MixinAbstractContainerScreen {
 
     @Inject(method = "init", at = @At("RETURN"))
     private void onInit(CallbackInfo ci) {
+        if ((Object) this instanceof CreativeModeInventoryScreen) return;
         AccessibilityConfig config = AccessibilityConfig.get();
         if (config.isMasterEnabled() && (config.isInventoryNarrationEnabled() || config.isKeyboardInventoryNav())) {
             InventoryNavigator.onScreenOpened((AbstractContainerScreen<?>) (Object) this);

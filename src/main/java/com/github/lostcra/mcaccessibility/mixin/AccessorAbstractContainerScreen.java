@@ -23,6 +23,12 @@ public interface AccessorAbstractContainerScreen {
     @Accessor("leftPos")
     void mcaccess$setLeftPos(int leftPos);
 
+    @Accessor("leftPos")
+    int mcaccess$getLeftPos();
+
+    @Accessor("topPos")
+    int mcaccess$getTopPos();
+
     @Accessor("imageWidth")
     int mcaccess$getImageWidth();
 

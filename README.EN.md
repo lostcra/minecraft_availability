@@ -71,6 +71,8 @@ Supports three speech synthesizer backends:
 ### 6. Inventory & Menu Accessibility
 * **Inventory**. Arrow keys follow the layout. `Up/Down` can also move between the container, inventory and hotbar. `Tab/Shift+Tab` switch groups and restore each group's last selected slot. Use `Space/Enter` to pick up or place items, `Shift+Space` for quick move and `R` to repeat the slot description. A border marks keyboard focus, which stays in place while the mouse is still.
 * **Crafting tables and furnaces**. Tab moves through inventory, work slots, the recipe book and the hotbar in that order.
+* **Creative inventory**. Tab and Shift+Tab switch between tabs, search and slot groups. Arrow keys select a category from the tab group. Page Up and Page Down scroll the catalog. Enter in search moves focus to the results.
+  [Vanilla interface accessibility audit (Russian)](docs/vanilla-accessibility-audit.md)
 * **What to read**. Settings let you independently control narration for screens, chat, inventory, item details, advancements, Minecraft tips, the F3 summary and shortcut feedback. Hands and equipment reads hotbar selections, offhand changes and newly equipped items. Settings also links to the player and add-on guides.
 * **Advancements**. `Tab / Shift+Tab` switches tabs. Right and Left move to the child and parent, and Up and Down move between neighboring entries. `R` or `Ctrl+Alt+R` repeats the selected advancement's title, requirements and progress.
 * **F3 Debug Menu**: Announces X Y Z coordinates, facing direction, biome, light level, targeted block/entity, and world day.
@@ -138,7 +140,7 @@ Local builds use the `-dev` version. Release builds require the maintainer's app
 
 **On Windows (PowerShell):**
 ```powershell
-# Build mod JAR (minecraft_availability-0.3.1-dev.1.jar):
+# Build mod JAR (minecraft_availability-0.4.0-dev.1.jar):
 .\compile.ps1
 
 # Build and copy directly into .minecraft/mods:
