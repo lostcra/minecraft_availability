@@ -104,6 +104,12 @@ public final class ScreenTextHelper {
         }
     }
 
+    public static void addFocusableText(Screen screen, int x, int y, int width, int height, Component text) {
+        ReadableTextWidget widget = new ReadableTextWidget(x, y, width, height, () -> text);
+        registerFocusableWidget(screen, widget);
+        ((AccessorScreen) screen).mcaccess$getRenderables().add(widget);
+    }
+
     public static void ensureRenderableTextRegistered(Screen screen, Renderable renderable) {
         if (screen != null && renderable instanceof AbstractStringWidget textWidget
                 && !(renderable instanceof FocusableTextWidget)) {
@@ -181,18 +187,19 @@ public final class ScreenTextHelper {
     // On-demand universal screen text reader (Ctrl + Alt + R)
     // =========================================================================
 
-    public static void requestReadCurrentScreen(Minecraft mc) {
-        if (mc == null || mc.gui == null) return;
+    public static boolean requestReadCurrentScreen(Minecraft mc) {
+        if (mc == null || mc.gui == null) return false;
         Screen screen = mc.gui.screen();
-        if (screen == null) return;
+        if (screen == null) return false;
         AccessibilityConfig config = AccessibilityConfig.get();
-        if (!config.isMasterEnabled()) return;
+        if (!config.isMasterEnabled()) return false;
 
         captureTargetScreenRef = new WeakReference<>(screen);
         captureArmed = true;
         capturingFrame = false;
         interactiveDepth = 0;
         capturedLines.clear();
+        return true;
     }
 
     public static void onScreenRemoved(Screen screen) {

@@ -53,7 +53,7 @@ public class ReadableTextWidget extends AbstractWidget {
 
     @Override
     protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        if (this.visible && this.isFocused()) {
+        if (this.isFocused() && isActive()) {
             graphics.outline(getX() - 2, getY() - 2, getWidth() + 4, getHeight() + 4, 0xFFFFFFFF);
         }
     }

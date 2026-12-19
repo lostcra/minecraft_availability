@@ -8,7 +8,7 @@ package com.github.lostcra.mcaccessibility.api;
 public interface AccessibilityAddon {
     /**
      * Called on the client thread after Minecraft Availability loads its settings
-     * and speech engine. Register screen providers during this callback.
+     * and speech engine. Register narration providers during this callback.
      */
     void initialize(AccessibilityApi api);
 }

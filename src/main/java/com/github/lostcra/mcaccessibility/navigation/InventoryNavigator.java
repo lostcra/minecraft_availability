@@ -1,6 +1,7 @@
 package com.github.lostcra.mcaccessibility.navigation;
 
 import com.github.lostcra.mcaccessibility.config.AccessibilityConfig;
+import com.github.lostcra.mcaccessibility.integration.AccessibilityAddons;
 import com.github.lostcra.mcaccessibility.mixin.AccessorAbstractContainerScreen;
 import com.github.lostcra.mcaccessibility.mixin.AccessorAnvilScreen;
 import com.github.lostcra.mcaccessibility.tts.SpeechEngine;
@@ -23,8 +24,10 @@ import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 public class InventoryNavigator {
     public enum BlockType {
@@ -556,7 +559,8 @@ public class InventoryNavigator {
     }
 
     public static void announceSlot(AbstractContainerScreen<?> screen, Slot slot, boolean interrupt) {
-        if (!AccessibilityConfig.get().isInventoryNarrationEnabled()) return;
+        AccessibilityConfig config = AccessibilityConfig.get();
+        if (!config.isMasterEnabled() || !config.isInventoryNarrationEnabled()) return;
         if (slot == null) return;
 
         AccessorAbstractContainerScreen acc = (AccessorAbstractContainerScreen) screen;
@@ -569,12 +573,15 @@ public class InventoryNavigator {
 
         if (slot.hasItem()) {
             ItemStack stack = slot.getItem();
-            sb.append(stack.getHoverName().getString());
+            String name = stack.getHoverName().getString();
+            sb.append(name);
             if (stack.getCount() > 1) {
                 sb.append(", ").append(I18n.get("mcaccessibility.inventory.count", stack.getCount()));
             }
 
-            if (AccessibilityConfig.get().isDetailedTooltips()) {
+            if (config.isDetailedTooltips()) {
+                Set<String> spoken = new HashSet<>();
+                spoken.add(name.trim());
                 try {
                     List<Component> tooltip = acc.mcaccess$getTooltip(stack);
                     if (tooltip != null && tooltip.size() > 1) {
@@ -582,10 +589,16 @@ public class InventoryNavigator {
                             String line = tooltip.get(i).getString().trim();
                             if (!line.isEmpty()) {
                                 sb.append(". ").append(line);
+                                spoken.add(line);
                             }
                         }
                     }
                 } catch (Throwable ignored) {}
+                for (String line : AccessibilityAddons.collectItemNarration(stack)) {
+                    if (!line.isEmpty() && spoken.add(line)) {
+                        sb.append(". ").append(line);
+                    }
+                }
             }
         } else {
             sb.append(tr("mcaccessibility.inventory.empty"));
