@@ -69,7 +69,7 @@ Supports three speech synthesizer backends:
 ---
 
 ### 6. Inventory & Menu Accessibility
-* **Inventory**: Arrow keys (`Left/Right` for slots, `Up/Down` for rows of 9), `Space/Enter` to pick up/place items, `Shift + Space` for quick move, `R` to repeat slot description.
+* **Inventory**. Arrow keys follow the layout. `Up/Down` can also move between the container, inventory and hotbar. `Tab/Shift+Tab` switch groups and restore each group's last selected slot. Use `Space/Enter` to pick up or place items, `Shift+Space` for quick move and `R` to repeat the slot description. A border marks keyboard focus, which stays in place while the mouse is still.
 * **Advancements**: `Tab / Shift+Tab` for switching tabs, Arrow keys for tree navigation (`Right` child, `Left` parent, `Up/Down` siblings), status and progress narration.
 * **F3 Debug Menu**: Announces X Y Z coordinates, facing direction, biome, light level, targeted block/entity, and world day.
 
@@ -136,7 +136,7 @@ Local builds use the `-dev` version. Release builds require the maintainer's app
 
 **On Windows (PowerShell):**
 ```powershell
-# Build mod JAR (minecraft_availability-0.2.0-dev.4.jar):
+# Build mod JAR (minecraft_availability-0.2.0-dev.5.jar):
 .\compile.ps1
 
 # Build and copy directly into .minecraft/mods:

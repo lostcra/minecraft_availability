@@ -38,6 +38,10 @@ public final class WorkstationOptions {
         return screen instanceof EnchantmentScreen || screen instanceof LoomScreen;
     }
 
+    static boolean hasFocus(AbstractContainerScreen<?> screen) {
+        return focused.get() == screen;
+    }
+
     static String label(AbstractContainerScreen<?> screen) {
         return tr(screen instanceof EnchantmentScreen ? "enchant.options" : "loom.options");
     }

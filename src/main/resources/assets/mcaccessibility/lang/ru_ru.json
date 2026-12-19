@@ -168,6 +168,7 @@
   "mcaccessibility.stonecutter.selected": "Выбран рецепт: %s. Заберите результат в слоте вывода",
 
   "mcaccessibility.block.inventory": "Инвентарь",
+  "mcaccessibility.block.hotbar": "Быстрая панель",
   "mcaccessibility.block.crafting": "Крафт",
   "mcaccessibility.block.armor_offhand": "Броня и вторая рука",
   "mcaccessibility.block.stonecutter_recipes": "Рецепты камнереза",
@@ -186,6 +187,9 @@
   "mcaccessibility.inventory.placed": "Помещено: %s.",
   "mcaccessibility.inventory.picked_up": "Взято: %s, %s шт.",
   "mcaccessibility.inventory.slot": "Слот %s",
+  "mcaccessibility.inventory.grid_slot": "Ряд %s, столбец %s",
+  "mcaccessibility.inventory.hotbar_slot": "Быстрая панель, слот %s",
+  "mcaccessibility.inventory.edge": "В этом направлении нет ячейки",
   "mcaccessibility.inventory.count": "%s шт.",
   "mcaccessibility.inventory.empty": "Пусто",
   "mcaccessibility.inventory.carried": "В руке: %s, %s шт.",

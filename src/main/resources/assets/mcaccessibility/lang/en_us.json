@@ -168,6 +168,7 @@
   "mcaccessibility.stonecutter.selected": "Selected recipe: %s. Take result from output slot",
 
   "mcaccessibility.block.inventory": "Inventory",
+  "mcaccessibility.block.hotbar": "Hotbar",
   "mcaccessibility.block.crafting": "Crafting",
   "mcaccessibility.block.armor_offhand": "Armor and Offhand",
   "mcaccessibility.block.stonecutter_recipes": "Stonecutter Recipes",
@@ -186,6 +187,9 @@
   "mcaccessibility.inventory.placed": "Placed %s.",
   "mcaccessibility.inventory.picked_up": "Picked up %s, quantity %s.",
   "mcaccessibility.inventory.slot": "Slot %s",
+  "mcaccessibility.inventory.grid_slot": "Row %s, column %s",
+  "mcaccessibility.inventory.hotbar_slot": "Hotbar slot %s",
+  "mcaccessibility.inventory.edge": "No slot in that direction",
   "mcaccessibility.inventory.count": "quantity %s",
   "mcaccessibility.inventory.empty": "Empty",
   "mcaccessibility.inventory.carried": "Carrying %s, quantity %s",

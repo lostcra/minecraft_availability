@@ -5,6 +5,7 @@ import com.github.lostcra.mcaccessibility.integration.AccessibilityAddons;
 import com.github.lostcra.mcaccessibility.mixin.AccessorAbstractContainerScreen;
 import com.github.lostcra.mcaccessibility.mixin.AccessorAnvilScreen;
 import com.github.lostcra.mcaccessibility.tts.SpeechEngine;
+import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.AbstractRecipeBookScreen;
 import net.minecraft.client.gui.screens.inventory.AnvilScreen;
@@ -14,6 +15,7 @@ import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.inventory.NonInteractiveResultSlot;
@@ -43,108 +45,130 @@ public class InventoryNavigator {
     private static int selectedIndex = 0;
     private static String currentBlockId = null;
     private static final Map<String, Integer> lastSlotByBlock = new HashMap<>();
+    private static WeakReference<AbstractContainerScreen<?>> openScreen = new WeakReference<>(null);
     private static WeakReference<Slot> lastAnnouncedSlotRef = new WeakReference<>(null);
+    private static boolean keyboardFocus;
     private static boolean shiftPressedAlone = false;
     private static final String ANVIL_NAME_BLOCK = "anvil_name";
 
     public static void onScreenOpened(AbstractContainerScreen<?> screen) {
+        if (openScreen.get() == screen) return;
+        openScreen = new WeakReference<>(screen);
         lastAnnouncedSlotRef = new WeakReference<>(null);
-        selectedIndex = 0;
+        selectedIndex = -1;
         currentBlockId = null;
+        keyboardFocus = AccessibilityConfig.get().isKeyboardInventoryNav();
         lastSlotByBlock.clear();
         shiftPressedAlone = false;
         RecipeBookNavigator.reset();
         StonecutterNavigator.reset();
         WorkstationOptions.reset();
         String screenTitle = screen.getTitle().getString();
-        if (AccessibilityConfig.get().isInventoryNarrationEnabled()) {
-            SpeechEngine.getInstance().speak(I18n.get("mcaccessibility.inventory.container", screenTitle), true);
-        }
-
-        AccessorAbstractContainerScreen acc = (AccessorAbstractContainerScreen) screen;
-        AbstractContainerMenu menu = acc.mcaccess$getMenu();
+        String title = I18n.get("mcaccessibility.inventory.container", screenTitle);
+        AbstractContainerMenu menu = screen.getMenu();
         if (menu != null && !menu.slots.isEmpty()) {
-            List<NavBlock> blocks = getBlocks(screen, menu);
-            Slot initialSlot = menu.slots.get(0);
-            if (!blocks.isEmpty()) {
-                for (NavBlock block : blocks) {
-                    if (block.type() == BlockType.SLOTS && !block.slots().isEmpty()) {
-                        currentBlockId = block.id();
-                        initialSlot = block.slots().get(0);
-                        break;
-                    }
+            for (NavBlock block : getBlocks(screen, menu)) {
+                if (block.type() == BlockType.SLOTS) {
+                    Slot initialSlot = block.slots().getFirst();
+                    selectSlot(menu, block, initialSlot);
+                    lastAnnouncedSlotRef = new WeakReference<>(initialSlot);
+                    announceSlot(screen, initialSlot, true, title);
+                    return;
                 }
             }
-            int idx = menu.slots.indexOf(initialSlot);
-            if (idx >= 0) {
-                selectedIndex = idx;
-                if (currentBlockId != null) {
-                    lastSlotByBlock.put(currentBlockId, idx);
-                }
-            }
-            acc.mcaccess$setHoveredSlot(initialSlot);
-            announceSlot(screen, initialSlot, false);
+        }
+        if (AccessibilityConfig.get().isInventoryNarrationEnabled()) {
+            SpeechEngine.getInstance().speak(title, true);
         }
     }
 
+    public static void onMouseMovedOverSlot(AbstractContainerScreen<?> screen, Slot slot) {
+        if (keyboardFocus && openScreen.get() == screen && !isVirtualFocusActive(screen)) {
+            keyboardFocus = false;
+            selectMouseSlot(screen, slot);
+        }
+    }
+
+    public static void onMouseClickedSlot(AbstractContainerScreen<?> screen, Slot slot) {
+        if (slot == null) return;
+        keyboardFocus = false;
+        if (openScreen.get() == screen && !isVirtualFocusActive(screen)) selectMouseSlot(screen, slot);
+    }
+
+    public static Slot getKeyboardFocus(AbstractContainerScreen<?> screen) {
+        AccessibilityConfig config = AccessibilityConfig.get();
+        return openScreen.get() == screen && keyboardFocus && config.isMasterEnabled()
+                && config.isKeyboardInventoryNav() && !isVirtualFocusActive(screen)
+                ? getSelectedSlot(screen.getMenu()) : null;
+    }
+
+    private static boolean isVirtualFocusActive(AbstractContainerScreen<?> screen) {
+        return (screen instanceof AbstractRecipeBookScreen<?> && RecipeBookNavigator.isActive())
+                || (screen instanceof StonecutterScreen && StonecutterNavigator.isActive())
+                || WorkstationOptions.hasFocus(screen)
+                || (screen instanceof AnvilScreen && screen.getFocused() instanceof EditBox);
+    }
+
     public static void onSlotHoverChanged(AbstractContainerScreen<?> screen, Slot newSlot) {
-        if (!AccessibilityConfig.get().isInventoryNarrationEnabled()) return;
-        if (newSlot != null && newSlot != lastAnnouncedSlotRef.get()) {
-            lastAnnouncedSlotRef = new WeakReference<>(newSlot);
-            AccessorAbstractContainerScreen acc = (AccessorAbstractContainerScreen) screen;
-            AbstractContainerMenu menu = acc.mcaccess$getMenu();
-            if (menu != null) {
-                int idx = menu.slots.indexOf(newSlot);
-                if (idx >= 0) {
-                    selectedIndex = idx;
-                    NavBlock owner = findBlockForSlot(getBlocks(screen, menu), newSlot);
-                    if (owner != null) {
-                        currentBlockId = owner.id();
-                        lastSlotByBlock.put(currentBlockId, idx);
-                    }
-                }
-            }
+        if (getKeyboardFocus(screen) != null || isVirtualFocusActive(screen)) return;
+        if (newSlot == lastAnnouncedSlotRef.get()) return;
+        lastAnnouncedSlotRef = new WeakReference<>(newSlot);
+        if (newSlot != null && newSlot.isActive() && openScreen.get() == screen) {
+            selectMouseSlot(screen, newSlot);
             announceSlot(screen, newSlot, true);
         }
     }
 
+    private static void selectMouseSlot(AbstractContainerScreen<?> screen, Slot slot) {
+        AbstractContainerMenu menu = screen.getMenu();
+        NavBlock owner = findBlockForSlot(getBlocks(screen, menu), slot);
+        if (owner != null) selectSlot(menu, owner, slot);
+    }
+
     public static void navigate(AbstractContainerScreen<?> screen, int dirX, int dirY) {
-        AccessorAbstractContainerScreen acc = (AccessorAbstractContainerScreen) screen;
-        AbstractContainerMenu menu = acc.mcaccess$getMenu();
+        onScreenOpened(screen);
+        keyboardFocus = true;
+        AbstractContainerMenu menu = screen.getMenu();
         if (menu == null || menu.slots.isEmpty()) return;
 
         List<NavBlock> blocks = getBlocks(screen, menu);
-        Slot currentSlot = (selectedIndex >= 0 && selectedIndex < menu.slots.size())
-                ? menu.slots.get(selectedIndex)
-                : menu.slots.get(0);
-
-        NavBlock block = findBlockById(blocks, currentBlockId);
-        if (block == null || block.type() != BlockType.SLOTS || !block.slots().contains(currentSlot)) {
-            block = findBlockForSlot(blocks, currentSlot);
+        Slot currentSlot = getSelectedSlot(menu);
+        NavBlock block = findBlockForSlot(blocks, currentSlot);
+        if (block == null) {
+            for (NavBlock candidate : blocks) {
+                if (candidate.type() == BlockType.SLOTS) {
+                    focusSlot(screen, menu, candidate, candidate.slots().getFirst(), candidate.label());
+                    return;
+                }
+            }
+            return;
         }
 
-        List<Slot> blockSlots = (block != null && !block.slots().isEmpty()) ? block.slots() : menu.slots;
-        if (block != null) {
-            currentBlockId = block.id();
+        boolean irregularLayout = ("container".equals(block.id()) && !(menu instanceof ChestMenu))
+                || "crafting".equals(block.id())
+                || "armor_offhand".equals(block.id());
+        Slot targetSlot = findSpatialNeighbor(block.slots(), currentSlot, dirX, dirY, irregularLayout);
+        NavBlock targetBlock = block;
+        if (targetSlot == null && dirY != 0) {
+            List<Slot> adjacent = new ArrayList<>();
+            for (NavBlock candidate : blocks) {
+                if (candidate != block && candidate.type() == BlockType.SLOTS) {
+                    adjacent.addAll(candidate.slots());
+                }
+            }
+            targetSlot = findSpatialNeighbor(adjacent, currentSlot, dirX, dirY, true);
+            targetBlock = findBlockForSlot(blocks, targetSlot);
         }
-
-        boolean irregularLayout = block != null && ("container".equals(block.id()) || "crafting".equals(block.id()));
-        Slot targetSlot = findSpatialNeighbor(blockSlots, currentSlot, dirX, dirY, irregularLayout);
-        int targetIndex = menu.slots.indexOf(targetSlot);
-        if (targetIndex < 0) return;
-
-        selectedIndex = targetIndex;
-        if (currentBlockId != null) {
-            lastSlotByBlock.put(currentBlockId, selectedIndex);
+        if (targetSlot != null && targetBlock != null) {
+            focusSlot(screen, menu, targetBlock, targetSlot, targetBlock == block ? "" : targetBlock.label());
+        } else if (AccessibilityConfig.get().isInventoryNarrationEnabled()) {
+            SpeechEngine.getInstance().speak(tr("mcaccessibility.inventory.edge"), true);
         }
-        acc.mcaccess$setHoveredSlot(targetSlot);
-        lastAnnouncedSlotRef = new WeakReference<>(targetSlot);
-        announceSlot(screen, targetSlot, true);
     }
 
     public static void cycleBlock(AbstractContainerScreen<?> screen, boolean forward) {
-        AccessorAbstractContainerScreen acc = (AccessorAbstractContainerScreen) screen;
-        AbstractContainerMenu menu = acc.mcaccess$getMenu();
+        onScreenOpened(screen);
+        AbstractContainerMenu menu = screen.getMenu();
         if (menu == null || menu.slots.isEmpty()) return;
 
         List<NavBlock> blocks = getBlocks(screen, menu);
@@ -169,12 +193,11 @@ public class InventoryNavigator {
                 ? (currentIdx + 1) % blocks.size()
                 : (currentIdx - 1 + blocks.size()) % blocks.size();
 
-        enterBlock(screen, acc, menu, blocks.get(nextIdx), forward);
+        enterBlock(screen, menu, blocks.get(nextIdx), forward);
     }
 
     public static void moveFromVirtualBlock(AbstractContainerScreen<?> screen, String virtualBlockId, boolean forward) {
-        AccessorAbstractContainerScreen acc = (AccessorAbstractContainerScreen) screen;
-        AbstractContainerMenu menu = acc.mcaccess$getMenu();
+        AbstractContainerMenu menu = screen.getMenu();
         if (menu == null || menu.slots.isEmpty()) return;
 
         List<NavBlock> blocks = getBlocks(screen, menu);
@@ -193,7 +216,7 @@ public class InventoryNavigator {
                 ? (currentIdx + 1) % blocks.size()
                 : (currentIdx - 1 + blocks.size()) % blocks.size();
 
-        enterBlock(screen, acc, menu, blocks.get(nextIdx), forward);
+        enterBlock(screen, menu, blocks.get(nextIdx), forward);
     }
 
     public static void leaveAnvilName(AnvilScreen screen, boolean forward) {
@@ -201,9 +224,10 @@ public class InventoryNavigator {
         moveFromVirtualBlock(screen, ANVIL_NAME_BLOCK, forward);
     }
 
-    private static void enterBlock(AbstractContainerScreen<?> screen, AccessorAbstractContainerScreen acc,
-                                   AbstractContainerMenu menu, NavBlock target, boolean forward) {
+    private static void enterBlock(AbstractContainerScreen<?> screen, AbstractContainerMenu menu,
+                                   NavBlock target, boolean forward) {
         currentBlockId = target.id();
+        keyboardFocus = true;
 
         if (target.type() == BlockType.RECIPE_BOOK && screen instanceof AbstractRecipeBookScreen<?> rbs) {
             RecipeBookNavigator.enterRecipeBook(rbs, forward);
@@ -232,20 +256,31 @@ public class InventoryNavigator {
             }
         }
 
-        int menuIdx = menu.slots.indexOf(targetSlot);
-        if (menuIdx >= 0) {
-            selectedIndex = menuIdx;
-            lastSlotByBlock.put(target.id(), menuIdx);
-        }
+        focusSlot(screen, menu, target, targetSlot, target.label());
+    }
 
-        acc.mcaccess$setHoveredSlot(targetSlot);
-        lastAnnouncedSlotRef = new WeakReference<>(targetSlot);
-        SpeechEngine.getInstance().speak(target.label(), true);
-        announceSlot(screen, targetSlot, false);
+    private static void focusSlot(AbstractContainerScreen<?> screen, AbstractContainerMenu menu, NavBlock block,
+                                  Slot slot, String prefix) {
+        selectSlot(menu, block, slot);
+        lastAnnouncedSlotRef = new WeakReference<>(slot);
+        announceSlot(screen, slot, true, "hotbar".equals(block.id()) ? "" : prefix);
+    }
+
+    private static void selectSlot(AbstractContainerMenu menu, NavBlock block, Slot slot) {
+        selectedIndex = menu.slots.indexOf(slot);
+        currentBlockId = block.id();
+        lastSlotByBlock.put(currentBlockId, selectedIndex);
+    }
+
+    private static Slot getSelectedSlot(AbstractContainerMenu menu) {
+        if (menu == null || selectedIndex < 0 || selectedIndex >= menu.slots.size()) return null;
+        Slot slot = menu.slots.get(selectedIndex);
+        return slot.isActive() ? slot : null;
     }
 
     private static List<NavBlock> getBlocks(AbstractContainerScreen<?> screen, AbstractContainerMenu menu) {
         List<NavBlock> blocks = new ArrayList<>();
+        List<Slot> hotbar = new ArrayList<>();
         Comparator<Slot> byPos = Comparator.comparingInt((Slot s) -> s.y).thenComparingInt(s -> s.x);
 
         if (screen instanceof InventoryScreen || menu instanceof InventoryMenu) {
@@ -254,9 +289,12 @@ public class InventoryNavigator {
             List<Slot> armorOffhandSlots = new ArrayList<>();
 
             for (Slot slot : menu.slots) {
+                if (!slot.isActive()) continue;
                 if (slot.container instanceof Inventory) {
                     int cSlot = slot.getContainerSlot();
-                    if (cSlot >= 36) {
+                    if (Inventory.isHotbarSlot(cSlot)) {
+                        hotbar.add(slot);
+                    } else if (cSlot >= 36) {
                         armorOffhandSlots.add(slot);
                     } else {
                         inventorySlots.add(slot);
@@ -284,8 +322,13 @@ public class InventoryNavigator {
             List<Slot> inventorySlots = new ArrayList<>();
 
             for (Slot slot : menu.slots) {
+                if (!slot.isActive()) continue;
                 if (slot.container instanceof Inventory) {
-                    inventorySlots.add(slot);
+                    if (Inventory.isHotbarSlot(slot.getContainerSlot())) {
+                        hotbar.add(slot);
+                    } else {
+                        inventorySlots.add(slot);
+                    }
                 } else {
                     containerSlots.add(slot);
                 }
@@ -314,6 +357,11 @@ public class InventoryNavigator {
             }
         }
 
+        if (!hotbar.isEmpty()) {
+            hotbar.sort(byPos);
+            blocks.add(new NavBlock("hotbar", tr("mcaccessibility.block.hotbar"), BlockType.SLOTS, hotbar));
+        }
+
         if (screen instanceof AbstractRecipeBookScreen<?>) {
             blocks.add(new NavBlock("recipe_book", tr("mcaccessibility.recipe_book.opened"), BlockType.RECIPE_BOOK, List.of()));
         }
@@ -321,15 +369,8 @@ public class InventoryNavigator {
         return blocks;
     }
 
-    private static NavBlock findBlockById(List<NavBlock> blocks, String id) {
-        if (id == null) return null;
-        for (NavBlock block : blocks) {
-            if (block.id().equals(id)) return block;
-        }
-        return null;
-    }
-
     private static NavBlock findBlockForSlot(List<NavBlock> blocks, Slot slot) {
+        if (slot == null) return null;
         for (NavBlock block : blocks) {
             if (block.type() == BlockType.SLOTS && block.slots().contains(slot)) {
                 return block;
@@ -338,120 +379,34 @@ public class InventoryNavigator {
         return null;
     }
 
-    private static Slot findSpatialNeighbor(List<Slot> blockSlots, Slot current, int dirX, int dirY, boolean irregularLayout) {
-        if (blockSlots.size() <= 1) return current;
-
-        int cx = current.x;
-        int cy = current.y;
-        final int ROW_TOLERANCE = 12;
-        final int COL_TOLERANCE = 10;
-
-        if (dirX != 0) {
-            Slot best = null;
-            int bestDx = Integer.MAX_VALUE;
-            int bestDy = Integer.MAX_VALUE;
-
-            for (Slot s : blockSlots) {
-                if (s == current) continue;
-                int dy = Math.abs(s.y - cy);
-                if (dy > ROW_TOLERANCE) continue;
-                int dx = (s.x - cx) * dirX;
-                if (dx > 0) {
-                    if (dx < bestDx || (dx == bestDx && dy < bestDy)) {
-                        best = s;
-                        bestDx = dx;
-                        bestDy = dy;
-                    }
-                }
-            }
-            if (best != null) return best;
-            if (irregularLayout) {
-                Slot diagonal = findDirectionalNeighbor(blockSlots, current, dirX, dirY);
-                if (diagonal != null) return diagonal;
-            }
-
-            // Wrap around within the same row
-            Slot wrap = null;
-            int extremeX = dirX > 0 ? Integer.MAX_VALUE : Integer.MIN_VALUE;
-            int wrapDy = Integer.MAX_VALUE;
-            for (Slot s : blockSlots) {
-                int dy = Math.abs(s.y - cy);
-                if (dy > ROW_TOLERANCE) continue;
-                if ((dirX > 0 && s.x < extremeX) || (dirX < 0 && s.x > extremeX)
-                        || (s.x == extremeX && dy < wrapDy)) {
-                    wrap = s;
-                    extremeX = s.x;
-                    wrapDy = dy;
-                }
-            }
-            if (wrap != null && wrap != current) return wrap;
-
-            // Fallback: linear step within block
-            int idx = blockSlots.indexOf(current);
-            if (idx >= 0) {
-                int nextIdx = dirX > 0 ? (idx + 1) % blockSlots.size() : (idx - 1 + blockSlots.size()) % blockSlots.size();
-                return blockSlots.get(nextIdx);
-            }
-        }
-
-        if (dirY != 0) {
-            Slot best = null;
-            int bestDy = Integer.MAX_VALUE;
-            int bestDx = Integer.MAX_VALUE;
-
-            for (Slot s : blockSlots) {
-                if (s == current) continue;
-                int dx = Math.abs(s.x - cx);
-                if (dx > COL_TOLERANCE) continue;
-                int dy = (s.y - cy) * dirY;
-                if (dy > 0) {
-                    if (dy < bestDy || (dy == bestDy && dx < bestDx)) {
-                        best = s;
-                        bestDy = dy;
-                        bestDx = dx;
-                    }
-                }
-            }
-            if (best != null) return best;
-            if (irregularLayout) {
-                Slot diagonal = findDirectionalNeighbor(blockSlots, current, dirX, dirY);
-                if (diagonal != null) return diagonal;
-            }
-
-            // Wrap around within the same column
-            Slot wrap = null;
-            int extremeY = dirY > 0 ? Integer.MAX_VALUE : Integer.MIN_VALUE;
-            int wrapDx = Integer.MAX_VALUE;
-            for (Slot s : blockSlots) {
-                int dx = Math.abs(s.x - cx);
-                if (dx > COL_TOLERANCE) continue;
-                if ((dirY > 0 && s.y < extremeY) || (dirY < 0 && s.y > extremeY)
-                        || (s.y == extremeY && dx < wrapDx)) {
-                    wrap = s;
-                    extremeY = s.y;
-                    wrapDx = dx;
-                }
-            }
-            if (wrap != null && wrap != current) return wrap;
-        }
-
-        return current;
-    }
-
-    private static Slot findDirectionalNeighbor(List<Slot> slots, Slot current, int dirX, int dirY) {
-        Slot best = null;
-        int bestDistance = Integer.MAX_VALUE;
+    private static Slot findSpatialNeighbor(List<Slot> slots, Slot current, int dirX, int dirY, boolean allowDiagonal) {
+        int alignmentTolerance = dirX != 0 ? 12 : 10;
+        Slot aligned = null;
+        Slot diagonal = null;
+        int closestForward = Integer.MAX_VALUE;
+        int closestAcross = Integer.MAX_VALUE;
+        long closestDiagonal = Long.MAX_VALUE;
         for (Slot slot : slots) {
             int dx = slot.x - current.x;
             int dy = slot.y - current.y;
-            if (dx * dirX + dy * dirY <= 0) continue;
-            int distance = dx * dx + dy * dy;
-            if (distance < bestDistance) {
-                best = slot;
-                bestDistance = distance;
+            int forward = dx * dirX + dy * dirY;
+            if (forward <= 0) continue;
+            int across = Math.abs(dirX != 0 ? dy : dx);
+            if (across <= alignmentTolerance) {
+                if (forward < closestForward || (forward == closestForward && across < closestAcross)) {
+                    aligned = slot;
+                    closestForward = forward;
+                    closestAcross = across;
+                }
+            } else if (allowDiagonal) {
+                long distance = (long) forward * forward + 2L * across * across;
+                if (distance < closestDiagonal) {
+                    diagonal = slot;
+                    closestDiagonal = distance;
+                }
             }
         }
-        return best;
+        return aligned != null ? aligned : diagonal;
     }
 
     private static String tr(String key) {
@@ -467,12 +422,14 @@ public class InventoryNavigator {
     }
 
     private static void interact(AbstractContainerScreen<?> screen, boolean quickMove, int mouseButton) {
+        onScreenOpened(screen);
+        keyboardFocus = true;
         AccessorAbstractContainerScreen acc = (AccessorAbstractContainerScreen) screen;
         AbstractContainerMenu menu = acc.mcaccess$getMenu();
         if (menu == null || menu.slots.isEmpty()) return;
 
-        if (selectedIndex >= 0 && selectedIndex < menu.slots.size()) {
-            Slot slot = menu.slots.get(selectedIndex);
+        Slot slot = getSelectedSlot(menu);
+        if (slot != null) {
             if (slot instanceof NonInteractiveResultSlot) {
                 announceSlot(screen, slot, true);
                 return;
@@ -513,19 +470,12 @@ public class InventoryNavigator {
     }
 
     public static void repeatCurrent(AbstractContainerScreen<?> screen) {
-        AccessorAbstractContainerScreen acc = (AccessorAbstractContainerScreen) screen;
-        AbstractContainerMenu menu = acc.mcaccess$getMenu();
-        if (menu != null && selectedIndex >= 0 && selectedIndex < menu.slots.size()) {
-            announceSlot(screen, menu.slots.get(selectedIndex), true);
-        }
+        announceSlot(screen, getSelectedSlot(screen.getMenu()), true);
     }
 
     public static void repeatCurrentNoInterrupt(AbstractContainerScreen<?> screen) {
-        AccessorAbstractContainerScreen acc = (AccessorAbstractContainerScreen) screen;
-        AbstractContainerMenu menu = acc.mcaccess$getMenu();
-        if (menu != null && selectedIndex >= 0 && selectedIndex < menu.slots.size()) {
-            announceSlot(screen, menu.slots.get(selectedIndex), false);
-        }
+        keyboardFocus = true;
+        announceSlot(screen, getSelectedSlot(screen.getMenu()), false);
     }
 
     public static boolean supportsRecipePanel(AbstractContainerScreen<?> screen) {
@@ -559,6 +509,10 @@ public class InventoryNavigator {
     }
 
     public static void announceSlot(AbstractContainerScreen<?> screen, Slot slot, boolean interrupt) {
+        announceSlot(screen, slot, interrupt, "");
+    }
+
+    private static void announceSlot(AbstractContainerScreen<?> screen, Slot slot, boolean interrupt, String prefix) {
         AccessibilityConfig config = AccessibilityConfig.get();
         if (!config.isMasterEnabled() || !config.isInventoryNarrationEnabled()) return;
         if (slot == null) return;
@@ -567,9 +521,8 @@ public class InventoryNavigator {
         AbstractContainerMenu menu = acc.mcaccess$getMenu();
 
         StringBuilder sb = new StringBuilder();
-        String label = WorkstationSlots.label(menu, slot);
-        sb.append(label.isEmpty() ? I18n.get("mcaccessibility.inventory.slot", slot.getContainerSlot() + 1) : label)
-                .append(". ");
+        if (!prefix.isEmpty()) sb.append(prefix).append(". ");
+        sb.append(getSlotLabel(menu, slot)).append(". ");
 
         if (slot.hasItem()) {
             ItemStack stack = slot.getItem();
@@ -615,5 +568,21 @@ public class InventoryNavigator {
         }
 
         SpeechEngine.getInstance().speak(sb.toString(), interrupt);
+    }
+
+    private static String getSlotLabel(AbstractContainerMenu menu, Slot slot) {
+        int index = slot.getContainerSlot();
+        if (slot.container instanceof Inventory) {
+            if (Inventory.isHotbarSlot(index)) {
+                return I18n.get("mcaccessibility.inventory.hotbar_slot", index + 1);
+            }
+            if (index >= 9 && index < 36) {
+                return I18n.get("mcaccessibility.inventory.grid_slot", index / 9, index % 9 + 1);
+            }
+        } else if (menu instanceof ChestMenu) {
+            return I18n.get("mcaccessibility.inventory.grid_slot", index / 9 + 1, index % 9 + 1);
+        }
+        String label = WorkstationSlots.label(menu, slot);
+        return label.isEmpty() ? I18n.get("mcaccessibility.inventory.slot", index + 1) : label;
     }
 }

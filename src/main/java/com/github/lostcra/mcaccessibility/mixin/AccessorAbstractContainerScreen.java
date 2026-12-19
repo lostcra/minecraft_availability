@@ -14,11 +14,8 @@ import java.util.List;
 
 @Mixin(AbstractContainerScreen.class)
 public interface AccessorAbstractContainerScreen {
-    @Accessor("hoveredSlot")
-    Slot mcaccess$getHoveredSlot();
-
-    @Accessor("hoveredSlot")
-    void mcaccess$setHoveredSlot(Slot slot);
+    @Invoker("getHoveredSlot")
+    Slot mcaccess$getHoveredSlotAt(double x, double y);
 
     @Accessor("menu")
     AbstractContainerMenu mcaccess$getMenu();
