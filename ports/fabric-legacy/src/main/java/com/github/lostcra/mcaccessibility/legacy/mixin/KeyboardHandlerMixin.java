@@ -32,7 +32,8 @@ class KeyboardHandlerMixin {
                 return;
             }
         }
-        if (minecraft.screen instanceof ContainerInput input && input.mcaccess$handleKey(key, modifiers)) {
+        if (minecraft.screen instanceof ContainerInput
+                && ((ContainerInput) minecraft.screen).mcaccess$handleKey(key, modifiers)) {
             ci.cancel();
         }
     }

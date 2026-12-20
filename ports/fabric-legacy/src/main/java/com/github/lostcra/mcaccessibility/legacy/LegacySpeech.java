@@ -36,7 +36,7 @@ public final class LegacySpeech {
     }
 
     private static void say(String text) {
-        if (text.isBlank()) return;
+        if (text.trim().isEmpty()) return;
         Narrator narrator = ((NarratorAccessor) NarratorChatListener.INSTANCE).mcaccess$getNarrator();
         if (narrator.active()) narrator.say(SpeechTextProcessor.translateEmojis(text), true);
     }

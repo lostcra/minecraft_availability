@@ -14,8 +14,8 @@ class MinecraftMixin {
     @Inject(method = "setScreen", at = @At("RETURN"))
     private void announceScreen(Screen next, CallbackInfo ci) {
         if (next == null) return;
-        if (next instanceof ContainerInput input && LegacySpeech.isEnabled()) {
-            input.mcaccess$startNavigation();
+        if (next instanceof ContainerInput && LegacySpeech.isEnabled()) {
+            ((ContainerInput) next).mcaccess$startNavigation();
         } else {
             LegacySpeech.speak(next.getTitle().getString());
         }

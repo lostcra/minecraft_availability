@@ -7,9 +7,17 @@ def properties = new Properties()
 file("${projectRoot}/gradle.properties").withInputStream { properties.load(it) }
 version = properties.getProperty('mod_version')
 group = properties.getProperty('maven_group')
+def minecraftVersion = providers.gradleProperty('minecraftVersion').getOrElse('1.18.2')
+def javaVersions = ['1.16.5': 8, '1.18.2': 17]
+if (!javaVersions.containsKey(minecraftVersion)) {
+    throw new GradleException("Unsupported Minecraft target: ${minecraftVersion}")
+}
+def javaVersion = javaVersions[minecraftVersion]
+layout.buildDirectory = layout.projectDirectory.dir("build/${minecraftVersion}")
+base.archivesName = "minecraft_availability-${minecraftVersion}"
 
 dependencies {
-    minecraft 'com.mojang:minecraft:1.18.2'
+    minecraft "com.mojang:minecraft:${minecraftVersion}"
     mappings loom.officialMojangMappings()
     modImplementation 'net.fabricmc:fabric-loader:0.18.4'
 }
@@ -23,14 +31,14 @@ sourceSets.main.java {
 }
 
 tasks.withType(JavaCompile).configureEach {
-    options.release = 17
+    options.release = javaVersion
     options.encoding = 'UTF-8'
 }
 
 processResources {
-    inputs.property 'version', version
+    inputs.properties version: version, minecraftVersion: minecraftVersion, javaVersion: javaVersion
     filesMatching('fabric.mod.json') {
-        expand version: version
+        expand version: version, minecraftVersion: minecraftVersion, javaVersion: javaVersion
     }
     from("${projectRoot}/src/main/resources") {
         include 'assets/mcaccessibility/lang/en_us.json', 'assets/mcaccessibility/lang/ru_ru.json'

@@ -2,7 +2,7 @@
   "required": true,
   "minVersion": "0.8",
   "package": "com.github.lostcra.mcaccessibility.legacy.mixin",
-  "compatibilityLevel": "JAVA_17",
+  "compatibilityLevel": "JAVA_8",
   "client": [
     "AnvilNameAccessor",
     "AnvilScreenMixin",
@@ -10,7 +10,8 @@
     "ContainerScreenMixin",
     "KeyboardHandlerMixin",
     "MinecraftMixin",
-    "NarratorAccessor"
+    "NarratorAccessor",
+    "SlotAccessor"
   ],
   "injectors": { "defaultRequire": 1 }
 }

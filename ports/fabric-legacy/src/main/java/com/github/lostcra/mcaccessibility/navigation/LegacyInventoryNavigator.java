@@ -2,7 +2,9 @@ package com.github.lostcra.mcaccessibility.navigation;
 
 import com.github.lostcra.mcaccessibility.legacy.mixin.AnvilNameAccessor;
 import com.github.lostcra.mcaccessibility.legacy.LegacySpeech;
+import com.github.lostcra.mcaccessibility.legacy.mixin.SlotAccessor;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import net.minecraft.client.gui.components.EditBox;
@@ -48,17 +50,16 @@ public final class LegacyInventoryNavigator {
             return true;
         }
         if (screen.getFocused() instanceof EditBox) return false;
-        return switch (key) {
-            case GLFW.GLFW_KEY_LEFT -> move(-1, 0);
-            case GLFW.GLFW_KEY_RIGHT -> move(1, 0);
-            case GLFW.GLFW_KEY_UP -> move(0, -1);
-            case GLFW.GLFW_KEY_DOWN -> move(0, 1);
-            case GLFW.GLFW_KEY_R -> {
+        switch (key) {
+            case GLFW.GLFW_KEY_LEFT: return move(-1, 0);
+            case GLFW.GLFW_KEY_RIGHT: return move(1, 0);
+            case GLFW.GLFW_KEY_UP: return move(0, -1);
+            case GLFW.GLFW_KEY_DOWN: return move(0, 1);
+            case GLFW.GLFW_KEY_R:
                 announce(selection());
-                yield true;
-            }
-            default -> false;
-        };
+                return true;
+            default: return false;
+        }
     }
 
     public ClickType clickType(int key, int modifiers) {
@@ -67,7 +68,7 @@ public final class LegacyInventoryNavigator {
     }
 
     private void cycle(int direction) {
-        EditBox name = screen instanceof AnvilScreen anvil ? ((AnvilNameAccessor) anvil).mcaccess$getName() : null;
+        EditBox name = screen instanceof AnvilScreen ? ((AnvilNameAccessor) screen).mcaccess$getName() : null;
         boolean editing = name != null && name.isFocused();
         if (editing) {
             name.setCanLoseFocus(true);
@@ -121,12 +122,19 @@ public final class LegacyInventoryNavigator {
 
     public void announce(Slot slot) {
         if (slot == null) return;
-        String label = switch (group) {
-            case 1 -> I18n.get("mcaccessibility.inventory.grid_slot",
-                    slot.getContainerSlot() / 9, slot.getContainerSlot() % 9 + 1);
-            case 2 -> I18n.get("mcaccessibility.inventory.hotbar_slot", slot.getContainerSlot() + 1);
-            default -> I18n.get("mcaccessibility.inventory.slot", slot.index + 1);
-        };
+        int index = ((SlotAccessor) slot).mcaccess$getContainerSlot();
+        String label;
+        switch (group) {
+            case 1:
+                label = I18n.get("mcaccessibility.inventory.grid_slot", index / 9, index % 9 + 1);
+                break;
+            case 2:
+                label = I18n.get("mcaccessibility.inventory.hotbar_slot", index + 1);
+                break;
+            default:
+                label = I18n.get("mcaccessibility.inventory.slot", slot.index + 1);
+                break;
+        }
         String contents = slot.hasItem() ? slot.getItem().getHoverName().getString()
                 : I18n.get("mcaccessibility.inventory.empty");
         if (slot.hasItem() && slot.getItem().getCount() > 1) {
@@ -143,7 +151,7 @@ public final class LegacyInventoryNavigator {
             if (!slot.isActive() || slot.x < 0 || slot.y < 0) continue;
             if (!(slot.container instanceof Inventory)) {
                 container.add(slot);
-            } else if (Inventory.isHotbarSlot(slot.getContainerSlot())) {
+            } else if (Inventory.isHotbarSlot(((SlotAccessor) slot).mcaccess$getContainerSlot())) {
                 hotbar.add(slot);
             } else {
                 inventory.add(slot);
@@ -153,6 +161,6 @@ public final class LegacyInventoryNavigator {
         container.sort(positions);
         inventory.sort(positions);
         hotbar.sort(positions);
-        return List.of(container, inventory, hotbar);
+        return Arrays.asList(container, inventory, hotbar);
     }
 }
