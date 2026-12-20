@@ -51,6 +51,10 @@ public final class LegacySpeech {
         return LegacyAccessibility.slotDetails(slot);
     }
 
+    public static boolean handleInventoryKey(Screen screen, int key) {
+        return LegacyRecipeNavigation.key(screen, key);
+    }
+
     public static void chat(String text) {
         if (AccessibilityConfig.get().isChatNarrationEnabled()) {
             speak(text, false);

@@ -34,6 +34,7 @@ abstract class ContainerScreenMixin implements ContainerInput {
     @Override
     public boolean mcaccess$handleKey(int key, int modifiers) {
         if (!LegacySpeech.inventoryEnabled()) return false;
+        if (LegacySpeech.handleInventoryKey((AbstractContainerScreen<?>) (Object) this, key)) return true;
         if (mcaccess$navigation == null) {
             mcaccess$startNavigation();
         }

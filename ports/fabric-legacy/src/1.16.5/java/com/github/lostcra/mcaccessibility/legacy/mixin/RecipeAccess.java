@@ -3,11 +3,13 @@ package com.github.lostcra.mcaccessibility.legacy.mixin;
 import java.util.List;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.StateSwitchingButton;
-import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.gui.components.ImageButton;
 import net.minecraft.client.gui.screens.recipebook.OverlayRecipeComponent;
 import net.minecraft.client.gui.screens.recipebook.RecipeBookComponent;
 import net.minecraft.client.gui.screens.recipebook.RecipeBookPage;
 import net.minecraft.client.gui.screens.recipebook.RecipeButton;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.crafting.Recipe;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Accessor;
 
@@ -32,9 +34,14 @@ public interface RecipeAccess {
         @Accessor("recipeButtons") List<? extends AbstractWidget> mcaccess$variants();
     }
 
-    @Mixin(AbstractContainerScreen.class)
-    interface Container {
-        @Accessor("imageWidth") int mcaccess$imageWidth();
-        @Accessor("leftPos") void mcaccess$setLeft(int position);
+    @Mixin(ImageButton.class)
+    interface Toggle {
+        @Accessor("resourceLocation") ResourceLocation mcaccess$texture();
+    }
+
+    @Mixin(targets = "net.minecraft.client.gui.screens.recipebook.OverlayRecipeComponent$OverlayRecipeButton")
+    interface Variant {
+        @Accessor("recipe") Recipe<?> mcaccess$recipe();
+        @Accessor("isCraftable") boolean mcaccess$craftable();
     }
 }

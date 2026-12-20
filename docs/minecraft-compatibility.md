@@ -16,7 +16,13 @@ Active development targets Minecraft 26.3 and 1.16.5. Each version has its own J
 
 ## Choose a development build
 
-Open a successful run on `codex/dev` and choose the artifact named `minecraft-availability-26.3` or `minecraft-availability-1.16.5`. Extract the JAR into the matching profile's `mods` folder. This workflow also defines a manual Minecraft version selector that GitHub shows after the workflow is present on the default branch. [GitHub Actions builds](https://github.com/lostcra/minecraft_availability/actions/workflows/development-builds.yml?query=branch%3Acodex%2Fdev)
+Open a successful run on `codex/dev` and choose the artifact named `minecraft-availability-26.3` or `minecraft-availability-1.16.5`. Extract the JAR into the matching profile's `mods` folder. [GitHub Actions builds](https://github.com/lostcra/minecraft_availability/actions/workflows/development-builds.yml?query=branch%3Acodex%2Fdev)
+
+To run a single build from the development branch, pass `26.3` or `1.16.5` to GitHub CLI. The web dropdown becomes available once the workflow is on the default branch. [GitHub workflow dispatch](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#workflow_dispatch)
+
+```sh
+gh workflow run development-builds.yml --ref codex/dev -f minecraft_version=1.16.5
+```
 
 Build from the repository root:
 
@@ -30,7 +36,7 @@ gradle -p ports/fabric-legacy -PminecraftVersion=1.16.5 build
 
 ### Minecraft 1.16.5
 
-The port uses Java 8 in-game and Fabric Loader 0.18.4 or newer. It includes configurable narration, SAPI and command-line synthesizers, focus and screen readout, text-field editing feedback, hands and equipment announcements, the F3 summary, inventory details, and the Fabric add-on API. Use Ctrl+Alt+S for settings and Ctrl+Alt+R to read the current screen. On a crafting or furnace screen, tap Shift to enter the recipe book, use arrows to select a recipe, Enter to place it, and Tab to return to the inventory. In advancements, use Tab to change categories, arrows to explore, and R to read the selection.
+The port uses Java 8 in-game and Fabric Loader 0.18.4 or newer. It includes configurable narration, SAPI and command-line synthesizers, focus and screen readout, text editing feedback, hands and equipment announcements, the F3 summary, inventory details, and the Fabric add-on API. Use Ctrl+Alt+S for settings and Ctrl+Alt+R to read the current screen. On a crafting or furnace screen, tap Shift to enter the recipe book, use arrows to select a recipe, V for variants, Enter to place it, and Tab to return to the inventory. In advancements, use Tab to change categories, arrows to explore, and R to read the selection.
 
 Workstation-specific choice lists, full creative navigation, statistics navigation, and some GUI and text editor features from the 26.3 build are still outside the 1.16.5 feature set.
 

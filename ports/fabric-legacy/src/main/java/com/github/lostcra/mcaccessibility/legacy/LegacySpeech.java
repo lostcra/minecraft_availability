@@ -31,6 +31,10 @@ public final class LegacySpeech {
         return "";
     }
 
+    public static boolean handleInventoryKey(Screen screen, int key) {
+        return false;
+    }
+
     public static void speak(String text) {
         if (enabled) say(text);
     }

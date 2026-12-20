@@ -37,10 +37,7 @@ class BackportKeyboardMixin {
         boolean control = key == GLFW.GLFW_KEY_LEFT_CONTROL || key == GLFW.GLFW_KEY_RIGHT_CONTROL;
         if (control || (LegacySpeech.isEnabled() && AccessibilityConfig.get().isInterruptOnKeyPress())) LegacySpeech.stop();
         int shortcut = GLFW.GLFW_MOD_CONTROL | GLFW.GLFW_MOD_ALT;
-        if ((modifiers & shortcut) != shortcut) {
-            if (LegacyRecipeNavigation.key(minecraft.screen, key)) ci.cancel();
-            return;
-        }
+        if ((modifiers & shortcut) != shortcut) return;
         if (key == GLFW.GLFW_KEY_S) {
             minecraft.setScreen(new LegacySettingsScreen(minecraft.screen));
             ci.cancel();

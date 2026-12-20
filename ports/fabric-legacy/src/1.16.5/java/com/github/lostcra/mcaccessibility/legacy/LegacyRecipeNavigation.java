@@ -9,13 +9,15 @@ import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.gui.GuiComponent;
 import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.ImageButton;
+import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.recipebook.OverlayRecipeComponent;
 import net.minecraft.client.gui.screens.recipebook.RecipeBookComponent;
 import net.minecraft.client.gui.screens.recipebook.RecipeButton;
 import net.minecraft.client.gui.screens.recipebook.RecipeUpdateListener;
 import net.minecraft.client.resources.language.I18n;
-import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.Recipe;
@@ -24,15 +26,15 @@ import org.lwjgl.glfw.GLFW;
 public final class LegacyRecipeNavigation {
     private static WeakReference<Screen> active = new WeakReference<>(null);
     private static AbstractWidget selected;
+    private static final ResourceLocation TOGGLE_TEXTURE = new ResourceLocation("textures/gui/recipe_button.png");
 
     private LegacyRecipeNavigation() {
     }
 
     public static boolean enter(Screen screen) {
-        if (!(screen instanceof RecipeUpdateListener) || !(screen instanceof RecipeAccess.Container)
-                || !LegacySpeech.inventoryEnabled()) return false;
+        if (!(screen instanceof RecipeUpdateListener) || !LegacySpeech.inventoryEnabled()) return false;
         RecipeBookComponent book = book(screen);
-        if (!book.isVisible()) toggle(screen, book);
+        if (!book.isVisible() && !toggle(screen)) return false;
         active = new WeakReference<>(screen);
         selected = null;
         saySelection(book);
@@ -49,7 +51,7 @@ public final class LegacyRecipeNavigation {
         if (key == GLFW.GLFW_KEY_TAB || key == GLFW.GLFW_KEY_ESCAPE) {
             if (variants) closeVariants(book, page);
             else {
-                toggle(screen, book);
+                if (!toggle(screen)) return false;
                 active.clear();
                 selected = null;
                 LegacySpeech.speak(tr("returned_to_inventory"));
@@ -124,23 +126,26 @@ public final class LegacyRecipeNavigation {
         } else if (widget instanceof RecipeButton) {
             RecipeButton button = (RecipeButton) widget;
             Recipe<?> recipe = button.getRecipe();
-            ItemStack output = recipe.getResultItem();
-            StringBuilder description = new StringBuilder(tr("page_status", page.mcaccess$currentPage() + 1, page.mcaccess$totalPages()))
-                    .append(". ").append(output.getHoverName().getString()).append(". ").append(output.getCount())
-                    .append(". ").append(tr(button.getCollection().isCraftable(recipe) ? "craftable" : "not_craftable"));
-            if (AccessibilityConfig.get().isDetailedTooltips()) {
-                List<String> ingredients = new ArrayList<>();
-                for (Ingredient ingredient : recipe.getIngredients()) {
-                    ItemStack[] alternatives = ingredient.getItems();
-                    if (alternatives.length > 0) ingredients.add(alternatives[0].getHoverName().getString());
-                }
-                if (!ingredients.isEmpty()) description.append(". ").append(tr("ingredients")).append(": ").append(String.join(", ", ingredients));
-            }
-            LegacySpeech.speak(description.toString());
+            LegacySpeech.speak(tr("page_status", page.mcaccess$currentPage() + 1, page.mcaccess$totalPages())
+                    + ". " + describeRecipe(recipe, button.getCollection().isCraftable(recipe)));
         } else {
-            Component label = widget.getMessage();
-            LegacySpeech.speak(tr("variant_item", buttons.indexOf(widget) + 1, buttons.size()) + ". " + label.getString());
+            RecipeAccess.Variant variant = (RecipeAccess.Variant) widget;
+            LegacySpeech.speak(tr("variant_item", buttons.indexOf(widget) + 1, buttons.size())
+                    + ". " + describeRecipe(variant.mcaccess$recipe(), variant.mcaccess$craftable()));
         }
+    }
+
+    private static String describeRecipe(Recipe<?> recipe, boolean craftable) {
+        ItemStack output = recipe.getResultItem();
+        String description = output.getHoverName().getString() + ". " + output.getCount()
+                + ". " + tr(craftable ? "craftable" : "not_craftable");
+        if (!AccessibilityConfig.get().isDetailedTooltips()) return description;
+        List<String> ingredients = new ArrayList<>();
+        for (Ingredient ingredient : recipe.getIngredients()) {
+            ItemStack[] alternatives = ingredient.getItems();
+            if (alternatives.length > 0) ingredients.add(alternatives[0].getHoverName().getString());
+        }
+        return ingredients.isEmpty() ? description : description + ". " + tr("ingredients") + " " + String.join(", ", ingredients);
     }
 
     private static void closeVariants(RecipeBookComponent book, RecipeAccess.Page page) {
@@ -159,15 +164,24 @@ public final class LegacyRecipeNavigation {
                 ? ((RecipeAccess.Overlay) overlay).mcaccess$variants() : page.mcaccess$buttons();
         List<AbstractWidget> visible = new ArrayList<>();
         for (AbstractWidget button : source) {
-            if (button.visible && button.active) visible.add(button);
+            if (button.visible && button.active
+                    && (!(button instanceof RecipeButton) || ((RecipeButton) button).getCollection() != null)) {
+                visible.add(button);
+            }
         }
         return visible;
     }
 
-    private static void toggle(Screen screen, RecipeBookComponent book) {
-        book.toggleVisibility();
-        RecipeAccess.Container container = (RecipeAccess.Container) screen;
-        container.mcaccess$setLeft(book.updateScreenPosition(screen.width < 379, screen.width, container.mcaccess$imageWidth()));
+    private static boolean toggle(Screen screen) {
+        for (GuiEventListener child : screen.children()) {
+            if (child instanceof ImageButton && TOGGLE_TEXTURE.equals(((RecipeAccess.Toggle) child).mcaccess$texture())) {
+                ImageButton toggle = (ImageButton) child;
+                if (!toggle.active) return false;
+                toggle.onPress();
+                return true;
+            }
+        }
+        return false;
     }
 
     private static RecipeBookComponent book(Screen screen) {
