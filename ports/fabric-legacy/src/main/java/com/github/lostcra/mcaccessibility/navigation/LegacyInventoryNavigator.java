@@ -1,12 +1,14 @@
 package com.github.lostcra.mcaccessibility.navigation;
 
 import com.github.lostcra.mcaccessibility.legacy.mixin.AnvilNameAccessor;
-import com.github.lostcra.mcaccessibility.legacy.LegacySpeech;
 import com.github.lostcra.mcaccessibility.legacy.mixin.SlotAccessor;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
+import java.util.function.BiConsumer;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.AnvilScreen;
@@ -18,12 +20,19 @@ import org.lwjgl.glfw.GLFW;
 
 public final class LegacyInventoryNavigator {
     private final AbstractContainerScreen<?> screen;
+    private final BooleanSupplier speechEnabled;
+    private final Consumer<String> speak;
+    private final BiConsumer<EditBox, Boolean> setEditFocus;
     private final Slot[] selections = new Slot[3];
     private int group;
     private boolean wasEditing;
 
-    public LegacyInventoryNavigator(AbstractContainerScreen<?> screen) {
+    public LegacyInventoryNavigator(AbstractContainerScreen<?> screen, BooleanSupplier speechEnabled,
+                                    Consumer<String> speak, BiConsumer<EditBox, Boolean> setEditFocus) {
         this.screen = screen;
+        this.speechEnabled = speechEnabled;
+        this.speak = speak;
+        this.setEditFocus = setEditFocus;
     }
 
     public void start() {
@@ -37,13 +46,13 @@ public final class LegacyInventoryNavigator {
     }
 
     public Slot selection() {
-        if (!LegacySpeech.isEnabled() || screen.getFocused() instanceof EditBox) return null;
+        if (!speechEnabled.getAsBoolean() || screen.getFocused() instanceof EditBox) return null;
         Slot slot = selections[group];
         return slot != null && slot.isActive() && screen.getMenu().slots.contains(slot) ? slot : null;
     }
 
     public boolean keyPressed(int key, int modifiers) {
-        if (!LegacySpeech.isEnabled()) return false;
+        if (!speechEnabled.getAsBoolean()) return false;
         if (key == GLFW.GLFW_KEY_TAB) {
             if (screen.getFocused() instanceof EditBox && !(screen instanceof AnvilScreen)) return false;
             cycle((modifiers & GLFW.GLFW_MOD_SHIFT) == 0 ? 1 : -1);
@@ -72,7 +81,7 @@ public final class LegacyInventoryNavigator {
         boolean editing = name != null && name.isFocused();
         if (editing) {
             name.setCanLoseFocus(true);
-            name.setFocus(false);
+            setEditFocus.accept(name, false);
             screen.setFocused(null);
         }
         List<List<Slot>> groups = groups();
@@ -83,10 +92,10 @@ public final class LegacyInventoryNavigator {
             if (next == 1) {
                 if (!nameAvailable) continue;
                 name.setCanLoseFocus(true);
-                name.setFocus(true);
+                setEditFocus.accept(name, true);
                 screen.setFocused(name);
                 wasEditing = true;
-                LegacySpeech.speak(I18n.get("mcaccessibility.workstation.slot.anvil_name") + ". " + name.getValue());
+                speak.accept(I18n.get("mcaccessibility.workstation.slot.anvil_name") + ". " + name.getValue());
                 return;
             }
             int targetGroup = next == 0 ? 0 : next - 1;
@@ -140,7 +149,7 @@ public final class LegacyInventoryNavigator {
         if (slot.hasItem() && slot.getItem().getCount() > 1) {
             contents += ", " + I18n.get("mcaccessibility.inventory.count", slot.getItem().getCount());
         }
-        LegacySpeech.speak(label + ". " + contents);
+        speak.accept(label + ". " + contents);
     }
 
     private List<List<Slot>> groups() {

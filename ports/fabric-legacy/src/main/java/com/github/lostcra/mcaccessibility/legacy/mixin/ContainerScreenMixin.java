@@ -1,9 +1,11 @@
 package com.github.lostcra.mcaccessibility.legacy.mixin;
 
 import com.github.lostcra.mcaccessibility.legacy.ContainerInput;
+import com.github.lostcra.mcaccessibility.legacy.LegacySpeech;
 import com.github.lostcra.mcaccessibility.navigation.LegacyInventoryNavigator;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.gui.GuiComponent;
+import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.Slot;
@@ -24,7 +26,8 @@ abstract class ContainerScreenMixin implements ContainerInput {
 
     @Override
     public void mcaccess$startNavigation() {
-        mcaccess$navigation = new LegacyInventoryNavigator((AbstractContainerScreen<?>) (Object) this);
+        mcaccess$navigation = new LegacyInventoryNavigator((AbstractContainerScreen<?>) (Object) this,
+                LegacySpeech::isEnabled, LegacySpeech::speak, EditBox::setFocus);
         mcaccess$navigation.start();
     }
 

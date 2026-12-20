@@ -1,6 +1,6 @@
 # Minecraft Availability
 
-**Minecraft Availability** is an accessibility mod for Minecraft (Fabric Loader, version **26.3**) designed specifically to empower blind and visually impaired players with comprehensive voiceover, keyboard navigation, and audio accessibility.
+**Minecraft Availability** is an accessibility mod for Minecraft that provides voiceover, keyboard navigation, and audio cues for blind and visually impaired players. The main build targets **26.3** on Fabric. Experimental builds with a basic feature set are available for **1.12.2** on Forge and **1.16.5**, **1.18.2**, and **1.21.11** on Fabric.
 
 It transforms Minecraft into a fully narrated and intuitive gaming environment supporting built-in and external speech synthesizers, character-by-character text field navigation, audio cues, and seamless keyboard controls.
 

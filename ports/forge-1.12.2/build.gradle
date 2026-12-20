@@ -1,0 +1,79 @@
+import groovy.json.JsonSlurper
+
+buildscript {
+    repositories {
+        maven { url = 'https://maven.minecraftforge.net/' }
+        mavenCentral()
+    }
+    dependencies {
+        classpath 'net.minecraftforge.gradle:ForgeGradle:3.0.197'
+    }
+}
+
+apply plugin: 'net.minecraftforge.gradle'
+
+def projectRoot = file('../..')
+def properties = new Properties()
+file("${projectRoot}/gradle.properties").withInputStream { properties.load(it) }
+version = properties.getProperty('mod_version')
+group = properties.getProperty('maven_group')
+archivesBaseName = 'minecraft_availability-1.12.2'
+sourceCompatibility = targetCompatibility = '1.8'
+
+minecraft {
+    mappings channel: 'snapshot', version: '20171003-1.12'
+    runs {
+        client {
+            workingDirectory file('run')
+        }
+    }
+}
+
+dependencies {
+    minecraft 'net.minecraftforge:forge:1.12.2-14.23.5.2860'
+}
+
+sourceSets.main.java {
+    srcDirs 'src/main/java', "${projectRoot}/src/main/java"
+    include 'com/github/lostcra/mcaccessibility/navigation/ForgeInventoryNavigator.java'
+    include 'com/github/lostcra/mcaccessibility/navigation/SlotNavigation.java'
+    include 'com/github/lostcra/mcaccessibility/tts/SpeechTextProcessor.java'
+}
+
+tasks.withType(JavaCompile) {
+    options.encoding = 'UTF-8'
+}
+
+def translations = file("${projectRoot}/src/main/resources/assets/mcaccessibility/lang")
+def legacyLanguages = file("${buildDir}/generated/mcaccessibility/lang")
+def languageKeys = [
+    'status.voiceover_on', 'status.voiceover_off', 'status.chat_on', 'status.chat_off',
+    'inventory.slot', 'inventory.grid_slot', 'inventory.hotbar_slot', 'inventory.count', 'inventory.empty',
+    'workstation.slot.anvil_name'
+]
+
+task generateLegacyLanguages {
+    inputs.files(['en_us', 'ru_ru'].collect { file("${translations}/${it}.json") })
+    outputs.dir legacyLanguages
+    doLast {
+        legacyLanguages.mkdirs()
+        ['en_us', 'ru_ru'].each { language ->
+            def messages = new JsonSlurper().parse(file("${translations}/${language}.json"), 'UTF-8')
+            def lines = languageKeys.collect { suffix ->
+                def key = "mcaccessibility.${suffix}"
+                "${key}=${messages[key]}"
+            }
+            file("${legacyLanguages}/${language}.lang").setText(lines.join('\n') + '\n', 'UTF-8')
+        }
+    }
+}
+
+processResources {
+    inputs.property 'version', version
+    filesMatching('mcmod.info') { expand(version: version) }
+    from(generateLegacyLanguages) {
+        into 'assets/mcaccessibility/lang'
+    }
+}
+
+jar.finalizedBy('reobfJar')

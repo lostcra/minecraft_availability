@@ -1,16 +1,16 @@
 # Minecraft version compatibility
 
-The main build targets Minecraft 26.3. Minecraft 1.16.5 and 1.18.2 share an experimental port with a smaller feature set and a separate JAR for each game version.
+The main build targets Minecraft 26.3. Experimental builds for Minecraft 1.12.2, 1.16.5, 1.18.2, and 1.21.11 provide a smaller feature set. Each game version has its own JAR.
 
 | Minecraft | Loader | Java | Status |
 |---|---|---:|---|
-| 1.12.2 | Forge | 8 | Port pending |
+| 1.12.2 | Forge | 8 | Experimental build |
 | 1.16.5 | Fabric | 8 | Experimental build |
 | 1.18.2 | Fabric | 17 | Experimental build |
 | 1.19.2 | Fabric | 17 | Port pending |
 | 1.20.1 | Fabric | 17 | Port pending |
 | 1.21.1 | Fabric | 21 | Port pending |
-| 1.21.11 | Fabric | 21 | Port pending |
+| 1.21.11 | Fabric | 21 | Experimental build |
 | 26.3 | Fabric | 25 | Supported |
 | 26.4.1 | Fabric | 25 | Source incompatibilities identified |
 
@@ -20,18 +20,25 @@ The main build targets Minecraft 26.3. Minecraft 1.16.5 and 1.18.2 share an expe
 
 Compilation against Minecraft 26.4.1 and Fabric API 0.170.0 identified changes to widget visibility and rendering, recipe-book layout and overlays, sign editing, statistics tabs, and stonecutter recipes. The Minecraft version in `fabric.mod.json` reflects the supported client.
 
-## Experimental Fabric builds for Minecraft 1.16.5 and 1.18.2
+## Experimental builds
 
-The port implements screen-title and chat announcements, slot narration and interaction, and Tab navigation in the anvil. Tab switches slot groups, Shift+Tab goes back, the arrow keys move between slots, and Enter or Space interacts with the selected slot. Ctrl+Alt+A toggles narration and Ctrl+Alt+C toggles chat announcements.
+The ports implement screen-title and chat announcements, slot narration and interaction, and Tab navigation in the anvil. In 1.12.2, screen titles are announced on the main menu and the options screen. Tab switches slot groups, Shift+Tab goes back, the arrow keys move between slots, and Enter or Space interacts with the selected slot. Ctrl+Alt+A toggles narration and Ctrl+Alt+C toggles chat announcements.
 
-Build from the repository root with JDK 17 and Gradle 8.12 or newer in the 8.x series. Each command produces a JAR named `minecraft_availability-<minecraft-version>-<mod-version>.jar` under `ports/fabric-legacy/build/<minecraft-version>/libs`.
+Use a game directory for each Minecraft version and put the matching JAR in that profile's `mods` directory. The Forge build uses Forge 14.23.5.2860. The Fabric builds use Fabric Loader 0.18.4 or newer.
+
+Build from the repository root. Each command produces a JAR named `minecraft_availability-<minecraft-version>-<mod-version>.jar`. The two shared Fabric builds write to `ports/fabric-legacy/build/<minecraft-version>/libs`. The other builds write to their port's `build/libs` folder.
 
 ```sh
+# Minecraft 1.12.2 with JDK 8 and Gradle 4.9
+gradle -p ports/forge-1.12.2 build
+
+# Minecraft 1.16.5 and 1.18.2 with JDK 17 and Gradle 8.12 or newer in the 8.x series
 gradle -p ports/fabric-legacy -PminecraftVersion=1.16.5 build
 gradle -p ports/fabric-legacy -PminecraftVersion=1.18.2 build
-```
 
-Use a game directory for each Minecraft version with Fabric Loader 0.18.4 or newer. Run Minecraft 1.16.5 on Java 8 and Minecraft 1.18.2 on Java 17. Put only the JAR that matches the game's version in that profile's `mods` directory.
+# Minecraft 1.21.11 with JDK 21 and Gradle 9.2.1
+gradle -p ports/fabric-1.21.11 build
+```
 
 ## Verification for each port
 

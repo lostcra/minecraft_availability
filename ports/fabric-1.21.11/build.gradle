@@ -1,0 +1,45 @@
+plugins {
+    id 'net.fabricmc.fabric-loom-remap' version '1.14.10'
+}
+
+def projectRoot = file('../..')
+def properties = new Properties()
+file("${projectRoot}/gradle.properties").withInputStream { properties.load(it) }
+version = properties.getProperty('mod_version')
+group = properties.getProperty('maven_group')
+base.archivesName = 'minecraft_availability-1.21.11'
+
+dependencies {
+    minecraft 'com.mojang:minecraft:1.21.11'
+    mappings loom.officialMojangMappings()
+    modImplementation 'net.fabricmc:fabric-loader:0.18.4'
+}
+
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(21)
+}
+
+sourceSets.main.java {
+    srcDirs 'src/main/java', "${projectRoot}/src/main/java", '../fabric-legacy/src/main/java'
+    include 'com/github/lostcra/mcaccessibility/compat/**'
+    include 'com/github/lostcra/mcaccessibility/legacy/ContainerInput.java'
+    include 'com/github/lostcra/mcaccessibility/legacy/mixin/AnvilNameAccessor.java'
+    include 'com/github/lostcra/mcaccessibility/legacy/mixin/SlotAccessor.java'
+    include 'com/github/lostcra/mcaccessibility/legacy/mixin/Modern*.java'
+    include 'com/github/lostcra/mcaccessibility/navigation/LegacyInventoryNavigator.java'
+    include 'com/github/lostcra/mcaccessibility/navigation/SlotNavigation.java'
+    include 'com/github/lostcra/mcaccessibility/tts/SpeechTextProcessor.java'
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.release = 21
+    options.encoding = 'UTF-8'
+}
+
+processResources {
+    inputs.property 'version', version
+    filesMatching('fabric.mod.json') { expand(version: version) }
+    from("${projectRoot}/src/main/resources") {
+        include 'assets/mcaccessibility/lang/en_us.json', 'assets/mcaccessibility/lang/ru_ru.json'
+    }
+}
