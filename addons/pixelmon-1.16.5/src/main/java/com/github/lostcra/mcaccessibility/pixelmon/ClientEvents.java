@@ -9,27 +9,33 @@ import java.util.Set;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.screen.inventory.ContainerScreen;
+import net.minecraft.client.settings.NarratorStatus;
 import net.minecraft.inventory.container.Slot;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.math.EntityRayTraceResult;
+import net.minecraft.util.text.ChatType;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.GuiScreenEvent;
+import net.minecraftforge.client.event.ClientChatReceivedEvent;
 import net.minecraftforge.client.event.InputEvent;
 import net.minecraftforge.client.event.RenderTooltipEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.fml.common.Mod;
 import org.lwjgl.glfw.GLFW;
 
 @Mod.EventBusSubscriber(modid = PixelmonAccess.ID, value = Dist.CLIENT)
 public final class ClientEvents {
     private static final NativeScreens SCREENS = new NativeScreens();
+    private static final MinecraftScreens MINECRAFT_SCREENS = new MinecraftScreens();
     private static ContainerScreen<?> inventory;
     private static Slot inventorySlot;
     private static ItemStack held = ItemStack.EMPTY;
     private static int hotbar = -1;
     private static String tooltip;
     private static long tooltipSeen;
+    private static boolean chat = true;
 
     private ClientEvents() {}
 
@@ -48,7 +54,8 @@ public final class ClientEvents {
         int modifiers = event.getModifiers();
         if (shortcut(client, key, modifiers)
                 || inventoryKey(event.getGui(), key)
-                || SCREENS.key(event.getGui(), key, modifiers)) {
+                || SCREENS.key(event.getGui(), key, modifiers)
+                || MINECRAFT_SCREENS.key(event.getGui(), key, event.getScanCode(), modifiers)) {
             event.setCanceled(true);
         }
     }
@@ -58,6 +65,7 @@ public final class ClientEvents {
         if (event.phase != TickEvent.Phase.END) return;
         Minecraft client = Minecraft.getInstance();
         SCREENS.update(client.screen);
+        MINECRAFT_SCREENS.update(client.screen);
         if (inventory != null && inventory != client.screen) {
             inventory = null;
             inventorySlot = null;
@@ -69,7 +77,7 @@ public final class ClientEvents {
         }
         ItemStack current = client.player.getMainHandItem();
         int selection = client.player.inventory.selected;
-        if (hotbar >= 0 && PixelmonText.isPixelmonItem(current) && (hotbar != selection || !ItemStack.matches(current, held))) {
+        if (hotbar >= 0 && (hotbar != selection || !ItemStack.matches(current, held))) {
             PixelmonText.say(PixelmonText.item(current), true);
         }
         if (!ItemStack.matches(current, held)) held = current.copy();
@@ -78,7 +86,7 @@ public final class ClientEvents {
 
     @SubscribeEvent
     public static void tooltip(RenderTooltipEvent.PostText event) {
-        if (!PixelmonText.enabled() || inventory != null || !PixelmonText.isPixelmonItem(event.getStack())) return;
+        if (!PixelmonText.enabled() || inventory != null || event.getStack().isEmpty()) return;
         Set<String> lines = new LinkedHashSet<>();
         event.getLines().forEach(line -> PixelmonText.add(lines, line.getString()));
         PixelmonText.expandItemDescription(event.getStack(), lines);
@@ -89,9 +97,21 @@ public final class ClientEvents {
         tooltipSeen = now;
     }
 
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void chat(ClientChatReceivedEvent event) {
+        if (!chat) return;
+        NarratorStatus vanilla = Minecraft.getInstance().options.narratorStatus;
+        ChatType type = event.getType();
+        if (type != ChatType.GAME_INFO && (vanilla == NarratorStatus.ALL
+                || vanilla == NarratorStatus.CHAT && type == ChatType.CHAT
+                || vanilla == NarratorStatus.SYSTEM && type == ChatType.SYSTEM)) return;
+        PixelmonText.say(event.getMessage().getString(), type == ChatType.GAME_INFO);
+    }
+
     @SubscribeEvent
     public static void draw(GuiScreenEvent.DrawScreenEvent.Post event) {
         SCREENS.draw(event.getGui(), event.getMatrixStack());
+        MINECRAFT_SCREENS.draw(event.getGui(), event.getMatrixStack());
         if (PixelmonText.enabled() && inventory != null && inventory == event.getGui()
                 && inventorySlot != null && inventorySlot.isActive()) {
             NativeScreens.outline(event.getMatrixStack(), inventory.getGuiLeft() + inventorySlot.x,
@@ -108,6 +128,11 @@ public final class ClientEvents {
             return true;
         }
         if (!PixelmonText.enabled()) return false;
+        if (key == GLFW.GLFW_KEY_C) {
+            chat = !chat;
+            PixelmonText.say(PixelmonText.tr(chat ? "minecraft.chat.on" : "minecraft.chat.off"), true);
+            return true;
+        }
         if (key == GLFW.GLFW_KEY_P && client.player != null && client.screen == null) {
             client.setScreen(new PartyScreen());
             return true;

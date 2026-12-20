@@ -17,7 +17,6 @@ import java.util.Set;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.chat.NarratorChatListener;
 import net.minecraft.client.resources.I18n;
-import net.minecraft.util.ResourceLocation;
 import net.minecraft.util.text.TextFormatting;
 import net.minecraft.item.ItemStack;
 import net.minecraft.client.util.ITooltipFlag;
@@ -36,7 +35,7 @@ final class PixelmonText {
 
     static void toggle() {
         enabled = !enabled;
-        deliver(tr(enabled ? "speech.on" : "speech.off"), true);
+        deliver(tr(enabled ? "minecraft.speech.on" : "minecraft.speech.off"), true);
     }
 
     static void say(String text, boolean interrupt) {
@@ -64,11 +63,6 @@ final class PixelmonText {
 
     static void stop() {
         if (narrator != null && narrator.active()) narrator.clear();
-    }
-
-    static boolean isPixelmonItem(ItemStack stack) {
-        ResourceLocation id = stack.getItem().getRegistryName();
-        return !stack.isEmpty() && id != null && ("pixelmon".equals(id.getNamespace()) || "tcg".equals(id.getNamespace()));
     }
 
     static String item(ItemStack stack) {
