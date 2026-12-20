@@ -1,0 +1,50 @@
+plugins {
+    id 'net.minecraftforge.gradle' version '6.0.42'
+}
+
+version = '1.0.0-dev.1'
+group = 'com.github.lostcra.mcaccessibility'
+base.archivesName = 'minecraft_availability-pixelmon-1.16.5'
+
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(8)
+}
+
+minecraft {
+    mappings channel: 'official', version: '1.16.5'
+}
+
+repositories {
+    maven {
+        url = providers.gradleProperty('pixelmonRepository').getOrElse('https://cursemaven.com')
+        content { includeGroup 'curse.maven' }
+    }
+}
+
+dependencies {
+    minecraft 'net.minecraftforge:forge:1.16.5-36.2.42'
+    compileOnly fg.deobf('curse.maven:pixelmon-389487:5954546')
+}
+
+sourceSets.main.java {
+    srcDirs 'src/main/java', '../../src/main/java'
+    include 'com/github/lostcra/mcaccessibility/pixelmon/**'
+    include 'com/github/lostcra/mcaccessibility/navigation/SlotNavigation.java'
+    include 'com/github/lostcra/mcaccessibility/tts/SpeechTextProcessor.java'
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+processResources {
+    inputs.property 'version', version
+    filesMatching('META-INF/mods.toml') {
+        expand(version: version)
+    }
+}
+
+jar {
+    from('../../LICENSE')
+    finalizedBy 'reobfJar'
+}

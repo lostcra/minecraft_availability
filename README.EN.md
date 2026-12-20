@@ -4,6 +4,8 @@
 
 The 26.3 and 1.16.5 development JARs are available as separate GitHub Actions artifacts. The feature description below refers to 26.3. [Choose a build](https://github.com/lostcra/minecraft_availability/actions/workflows/development-builds.yml?query=branch%3Acodex%2Fdev)
 
+Pixelmon 1.16.5 has a separate Forge client add-on. [Installation and controls (Russian)](addons/pixelmon-1.16.5/README.md)
+
 It transforms Minecraft into a fully narrated and intuitive gaming environment supporting built-in and external speech synthesizers, character-by-character text field navigation, audio cues, and seamless keyboard controls.
 
 ---

@@ -1,0 +1,32 @@
+modLoader="javafml"
+loaderVersion="[36,37)"
+license="AGPL-3.0-only"
+
+[[mods]]
+modId="mcaccessibility_pixelmon"
+version="${version}"
+displayName="Minecraft Availability for Pixelmon"
+authors="lostcra"
+description="Client-side keyboard navigation and speech for Pixelmon on Minecraft 1.16.5."
+
+[[dependencies.mcaccessibility_pixelmon]]
+modId="minecraft"
+mandatory=true
+versionRange="[1.16.5]"
+ordering="NONE"
+side="CLIENT"
+
+[[dependencies.mcaccessibility_pixelmon]]
+modId="forge"
+mandatory=true
+versionRange="[36.2.34,37)"
+ordering="NONE"
+side="CLIENT"
+
+[[dependencies.mcaccessibility_pixelmon]]
+modId="pixelmon"
+mandatory=true
+# The 9.1.13 file declares 9.1.12 in its own mods.toml.
+versionRange="[9.1.12,9.1.14)"
+ordering="AFTER"
+side="CLIENT"
