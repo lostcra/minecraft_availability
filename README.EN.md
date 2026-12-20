@@ -106,6 +106,8 @@ In workstation menus, use `Tab` and `Shift+Tab` to move between groups, the arro
 
 Minecraft Availability focuses on vanilla accessibility. Build a separate Fabric add-on to support the screens, items, and events of a specific mod. [Add-on developer guide](docs/addon-api.md)
 
+[Supported Minecraft versions and port status](docs/minecraft-compatibility.md).
+
 ### Codebase Organization
 Source code is located under `src/main/java/com/github/lostcra/mcaccessibility`:
 * **`config/`**:

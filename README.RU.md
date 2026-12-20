@@ -106,6 +106,8 @@
 
 Minecraft Availability развивает доступность ванильной игры. Для поддержки экранов, предметов и событий конкретного мода используйте отдельный Fabric-аддон. [Руководство по созданию аддона](docs/addon-api.md)
 
+[Поддерживаемые версии Minecraft и статус переноса](docs/minecraft-compatibility.md).
+
 ### Структура проекта
 Исходный код расположен в `src/main/java/com/github/lostcra/mcaccessibility`:
 * **`config/`**:

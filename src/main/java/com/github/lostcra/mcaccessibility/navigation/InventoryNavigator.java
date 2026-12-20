@@ -218,7 +218,8 @@ public class InventoryNavigator {
         boolean irregularLayout = ("container".equals(block.id()) && !(menu instanceof ChestMenu))
                 || "crafting".equals(block.id())
                 || "armor_offhand".equals(block.id());
-        Slot targetSlot = findSpatialNeighbor(block.slots(), currentSlot, dirX, dirY, irregularLayout);
+        Slot targetSlot = SlotNavigation.findNeighbor(block.slots(), currentSlot, dirX, dirY,
+                irregularLayout, slot -> slot.x, slot -> slot.y);
         NavBlock targetBlock = block;
         if (targetSlot == null && dirY != 0) {
             List<Slot> adjacent = new ArrayList<>();
@@ -227,7 +228,8 @@ public class InventoryNavigator {
                     adjacent.addAll(candidate.slots());
                 }
             }
-            targetSlot = findSpatialNeighbor(adjacent, currentSlot, dirX, dirY, true);
+            targetSlot = SlotNavigation.findNeighbor(adjacent, currentSlot, dirX, dirY,
+                    true, slot -> slot.x, slot -> slot.y);
             targetBlock = findBlockForSlot(blocks, targetSlot);
         }
         if (targetSlot != null && targetBlock != null) {
@@ -486,36 +488,6 @@ public class InventoryNavigator {
             }
         }
         return null;
-    }
-
-    private static Slot findSpatialNeighbor(List<Slot> slots, Slot current, int dirX, int dirY, boolean allowDiagonal) {
-        int alignmentTolerance = dirX != 0 ? 12 : 10;
-        Slot aligned = null;
-        Slot diagonal = null;
-        int closestForward = Integer.MAX_VALUE;
-        int closestAcross = Integer.MAX_VALUE;
-        long closestDiagonal = Long.MAX_VALUE;
-        for (Slot slot : slots) {
-            int dx = slot.x - current.x;
-            int dy = slot.y - current.y;
-            int forward = dx * dirX + dy * dirY;
-            if (forward <= 0) continue;
-            int across = Math.abs(dirX != 0 ? dy : dx);
-            if (across <= alignmentTolerance) {
-                if (forward < closestForward || (forward == closestForward && across < closestAcross)) {
-                    aligned = slot;
-                    closestForward = forward;
-                    closestAcross = across;
-                }
-            } else if (allowDiagonal) {
-                long distance = (long) forward * forward + 2L * across * across;
-                if (distance < closestDiagonal) {
-                    diagonal = slot;
-                    closestDiagonal = distance;
-                }
-            }
-        }
-        return aligned != null ? aligned : diagonal;
     }
 
     private static String tr(String key) {
