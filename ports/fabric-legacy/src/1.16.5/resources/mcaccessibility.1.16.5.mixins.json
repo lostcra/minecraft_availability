@@ -1,0 +1,27 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.github.lostcra.mcaccessibility.legacy.mixin",
+  "compatibilityLevel": "JAVA_8",
+  "client": [
+    "EditBoxNarrationMixin",
+    "WritingNarrationMixin$Editing",
+    "WritingNarrationMixin$Sign",
+    "WritingNarrationMixin$Book",
+    "BackportKeyboardMixin",
+    "RecipeAccess$Book",
+    "RecipeAccess$Page",
+    "RecipeAccess$Overlay",
+    "RecipeAccess$Container",
+    "RecipeScreenMixin",
+    "AdvancementProgressAccess",
+    "AdvancementsNavigationMixin",
+    "ToastNotificationsMixin$Advancements",
+    "ToastNotificationsMixin$Recipes",
+    "ToastNotificationsMixin$Tutorial",
+    "ScreenNarrationMixin",
+    "ScreenFocusMixin",
+    "InventoryChangesMixin"
+  ],
+  "injectors": { "defaultRequire": 1 }
+}

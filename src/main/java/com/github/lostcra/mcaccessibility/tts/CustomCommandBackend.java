@@ -163,8 +163,9 @@ public class CustomCommandBackend implements SpeechBackend {
 
             ProcessBuilder pb = new ProcessBuilder(cmd);
             pb.directory(exe.getParentFile());
-            pb.redirectOutput(ProcessBuilder.Redirect.DISCARD);
-            pb.redirectError(ProcessBuilder.Redirect.DISCARD);
+            File discard = new File(AccessibilityConfig.isWindows() ? "NUL" : "/dev/null");
+            pb.redirectOutput(discard);
+            pb.redirectError(discard);
 
             Process p = pb.start();
             this.currentProcess = p;
@@ -176,13 +177,6 @@ public class CustomCommandBackend implements SpeechBackend {
                 }
             }
 
-            p.onExit().thenRun(() -> {
-                synchronized (CustomCommandBackend.this) {
-                    if (currentProcess == p) {
-                        currentProcess = null;
-                    }
-                }
-            });
         } catch (Throwable t) {
             t.printStackTrace();
         }
@@ -194,8 +188,8 @@ public class CustomCommandBackend implements SpeechBackend {
             try {
                 currentProcess.destroyForcibly();
             } catch (Throwable ignored) {}
-            currentProcess = null;
         }
+        currentProcess = null;
     }
 
     @Override

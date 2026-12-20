@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.function.BiConsumer;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.AnvilScreen;
@@ -23,16 +24,24 @@ public final class LegacyInventoryNavigator {
     private final BooleanSupplier speechEnabled;
     private final Consumer<String> speak;
     private final BiConsumer<EditBox, Boolean> setEditFocus;
+    private final Function<Slot, String> slotDetails;
     private final Slot[] selections = new Slot[3];
     private int group;
     private boolean wasEditing;
 
     public LegacyInventoryNavigator(AbstractContainerScreen<?> screen, BooleanSupplier speechEnabled,
                                     Consumer<String> speak, BiConsumer<EditBox, Boolean> setEditFocus) {
+        this(screen, speechEnabled, speak, setEditFocus, slot -> "");
+    }
+
+    public LegacyInventoryNavigator(AbstractContainerScreen<?> screen, BooleanSupplier speechEnabled,
+                                    Consumer<String> speak, BiConsumer<EditBox, Boolean> setEditFocus,
+                                    Function<Slot, String> slotDetails) {
         this.screen = screen;
         this.speechEnabled = speechEnabled;
         this.speak = speak;
         this.setEditFocus = setEditFocus;
+        this.slotDetails = slotDetails;
     }
 
     public void start() {
@@ -149,7 +158,7 @@ public final class LegacyInventoryNavigator {
         if (slot.hasItem() && slot.getItem().getCount() > 1) {
             contents += ", " + I18n.get("mcaccessibility.inventory.count", slot.getItem().getCount());
         }
-        speak.accept(label + ". " + contents);
+        speak.accept(label + ". " + contents + slotDetails.apply(slot));
     }
 
     private List<List<Slot>> groups() {

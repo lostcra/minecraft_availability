@@ -14,7 +14,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 abstract class AnvilScreenMixin {
     @Inject(method = "subInit", at = @At("RETURN"))
     private void startOnSlots(CallbackInfo ci) {
-        if (LegacySpeech.isEnabled()) {
+        if (LegacySpeech.inventoryEnabled()) {
             AnvilScreen screen = (AnvilScreen) (Object) this;
             EditBox name = ((AnvilNameAccessor) screen).mcaccess$getName();
             name.setCanLoseFocus(true);
@@ -26,6 +26,6 @@ abstract class AnvilScreenMixin {
     @Redirect(method = "slotChanged", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/gui/screens/inventory/AnvilScreen;setFocused(Lnet/minecraft/client/gui/components/events/GuiEventListener;)V"))
     private void keepFocus(AnvilScreen screen, GuiEventListener target) {
-        if (!LegacySpeech.isEnabled()) screen.setFocused(target);
+        if (!LegacySpeech.inventoryEnabled()) screen.setFocused(target);
     }
 }

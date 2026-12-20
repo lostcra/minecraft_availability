@@ -27,12 +27,13 @@ abstract class ContainerScreenMixin implements ContainerInput {
     @Override
     public void mcaccess$startNavigation() {
         mcaccess$navigation = new LegacyInventoryNavigator((AbstractContainerScreen<?>) (Object) this,
-                LegacySpeech::isEnabled, LegacySpeech::speak, EditBox::setFocus);
+                LegacySpeech::inventoryEnabled, LegacySpeech::speak, EditBox::setFocus, LegacySpeech::slotDetails);
         mcaccess$navigation.start();
     }
 
     @Override
     public boolean mcaccess$handleKey(int key, int modifiers) {
+        if (!LegacySpeech.inventoryEnabled()) return false;
         if (mcaccess$navigation == null) {
             mcaccess$startNavigation();
         }

@@ -17,9 +17,9 @@ public class WindowsSapiBackend implements SpeechBackend {
     private boolean available = false;
     private boolean initAttempted = false;
     private boolean shutdownHookRegistered = false;
-    private final MojangNarratorBackend fallbackBackend;
+    private final SpeechBackend fallbackBackend;
 
-    public WindowsSapiBackend(MojangNarratorBackend fallbackBackend) {
+    public WindowsSapiBackend(SpeechBackend fallbackBackend) {
         this.fallbackBackend = fallbackBackend;
         this.available = isWindows();
     }

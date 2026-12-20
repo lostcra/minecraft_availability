@@ -2,6 +2,8 @@
 
 Minecraft Availability отвечает за доступность ванильного Minecraft и предоставляет общую озвучку, настройки игрока и инструменты чтения. Аддон распространяется как отдельный клиентский Fabric-мод. В нём живёт логика для конкретного стороннего мода или для функции, которой пока нет в Minecraft Availability.
 
+API аддонов доступен в активно развиваемых Fabric-сборках для 26.3 и 1.16.5. Для переноса самого Minecraft Availability на другую версию игры используйте Java 8 API для портов. [Руководство по портированию](community-ports.md)
+
 Например, аддон для технологического мода может озвучивать режим машины, сделать её нарисованные подписи доступными по Tab и сообщать о завершении обработки. Minecraft Availability при этом отвечает за вывод речи через выбранный игроком синтезатор.
 
 ## 1. Подключите зависимости
@@ -55,18 +57,18 @@ public final class TaskModAccessibility implements AccessibilityAddon {
     @Override
     public void initialize(AccessibilityApi api) {
         api.registerScreenNarration(MachineScreen.class, screen ->
-                Component.translatableWithFallback("taskmod_accessibility.machine_status",
-                        "Machine status: %s", screen.statusText()));
+                Component.translatable("taskmod_accessibility.machine_status", screen.statusText()));
 
         api.registerScreenLabels(MachineScreen.class, screen -> List.of(
                 new ScreenLabel(screen.modeX(), screen.modeY(), screen.modeWidth(), 14,
-                        Component.translatableWithFallback("taskmod_accessibility.machine_mode",
-                                "Mode: %s", screen.modeText()))));
+                        Component.translatable("taskmod_accessibility.machine_mode", screen.modeText()))));
     }
 }
 ```
 
 Первый поставщик добавляет состояние машины к описанию экрана и чтению по `Ctrl+Alt+R`. Второй включает подпись режима в стандартный обход по Tab и добавляет рамку фокуса. Координаты берите из текущей раскладки экрана в единицах GUI. Minecraft Availability запрашивает подписи после открытия и изменения размера и заменяет ранее добавленные подписи. Код целевого экрана и его обычные элементы остаются под управлением целевого мода.
+
+Для 1.16.5 используйте `new TranslatableComponent(key, arguments...)` и `Collections.singletonList(...)` вместо фабрик из примера. Добавьте строки перевода в ресурсы аддона.
 
 Если целевой мод сам обрабатывает Tab или рисует интерфейс вне обычного экрана Minecraft, используйте его события или API для навигации и вызов `narrate` для речи. Если нужное состояние доступно только через внутренний класс целевого мода, держите Mixin или accessor в аддоне и ограничьте его поддерживаемыми версиями этого мода. Для динамического статуса выбирайте `registerScreenNarration`, который запрашивает значение при чтении.
 

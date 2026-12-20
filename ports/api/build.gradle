@@ -1,0 +1,26 @@
+plugins {
+    id 'java-library'
+}
+
+def projectRoot = file('../..')
+def properties = new Properties()
+file("${projectRoot}/gradle.properties").withInputStream { properties.load(it) }
+group = properties.getProperty('maven_group')
+version = properties.getProperty('mod_version')
+
+sourceSets.main.java {
+    srcDirs "${projectRoot}/src/main/java"
+    include 'com/github/lostcra/mcaccessibility/api/port/**'
+    include 'com/github/lostcra/mcaccessibility/api/NarrationFeature.java'
+    include 'com/github/lostcra/mcaccessibility/navigation/SlotNavigation.java'
+    include 'com/github/lostcra/mcaccessibility/tts/SpeechTextProcessor.java'
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.release = 8
+    options.encoding = 'UTF-8'
+}
+
+jar {
+    from("${projectRoot}/LICENSE")
+}

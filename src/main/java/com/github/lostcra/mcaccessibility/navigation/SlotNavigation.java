@@ -3,11 +3,12 @@ package com.github.lostcra.mcaccessibility.navigation;
 import java.util.List;
 import java.util.function.ToIntFunction;
 
-final class SlotNavigation {
+/** Finds directional neighbors from slot coordinates supplied by a Minecraft port. */
+public final class SlotNavigation {
     private SlotNavigation() {
     }
 
-    static <S> S findNeighbor(List<S> slots, S current, int dirX, int dirY, boolean allowDiagonal,
+    public static <S> S findNeighbor(List<S> slots, S current, int dirX, int dirY, boolean allowDiagonal,
                               ToIntFunction<S> x, ToIntFunction<S> y) {
         int alignmentTolerance = dirX != 0 ? 12 : 10;
         int currentX = x.applyAsInt(current);

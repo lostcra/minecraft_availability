@@ -5,9 +5,10 @@ plugins {
 def projectRoot = file('../..')
 def properties = new Properties()
 file("${projectRoot}/gradle.properties").withInputStream { properties.load(it) }
-version = properties.getProperty('mod_version')
+def minecraftVersion = providers.gradleProperty('minecraftVersion').getOrElse('1.16.5')
+def isMaintained = minecraftVersion == '1.16.5'
+version = isMaintained ? properties.getProperty('mod_version') : '1.1.0-dev.3'
 group = properties.getProperty('maven_group')
-def minecraftVersion = providers.gradleProperty('minecraftVersion').getOrElse('1.18.2')
 def javaVersions = ['1.16.5': 8, '1.18.2': 17]
 if (!javaVersions.containsKey(minecraftVersion)) {
     throw new GradleException("Unsupported Minecraft target: ${minecraftVersion}")
@@ -28,11 +29,31 @@ sourceSets.main.java {
     include 'com/github/lostcra/mcaccessibility/navigation/LegacyInventoryNavigator.java'
     include 'com/github/lostcra/mcaccessibility/navigation/SlotNavigation.java'
     include 'com/github/lostcra/mcaccessibility/tts/SpeechTextProcessor.java'
+    if (isMaintained) {
+        srcDir 'src/1.16.5/java'
+        include 'com/github/lostcra/mcaccessibility/api/**'
+        include 'com/github/lostcra/mcaccessibility/config/AccessibilityConfig.java'
+        include 'com/github/lostcra/mcaccessibility/config/CustomSynthesizerConfig.java'
+        include 'com/github/lostcra/mcaccessibility/config/SynthesizerFinder.java'
+        include 'com/github/lostcra/mcaccessibility/tts/SpeechBackend.java'
+        include 'com/github/lostcra/mcaccessibility/tts/CustomCommandBackend.java'
+        include 'com/github/lostcra/mcaccessibility/tts/WindowsSapiBackend.java'
+        def replaced = [file('src/main/java/com/github/lostcra/mcaccessibility/legacy/LegacySpeech.java'),
+                        file("${projectRoot}/src/main/java/com/github/lostcra/mcaccessibility/api/ScreenLabel.java")]
+        exclude { replaced.contains(it.file) }
+    }
 }
 
 tasks.withType(JavaCompile).configureEach {
     options.release = javaVersion
     options.encoding = 'UTF-8'
+}
+
+if (isMaintained) {
+    sourceSets.main.resources {
+        srcDir 'src/1.16.5/resources'
+        exclude { it.file == file('src/main/resources/fabric.mod.json') }
+    }
 }
 
 processResources {
