@@ -52,6 +52,8 @@ final class NativeScreens {
     private Target selection;
     private String battleMessage;
     private Object battleMode;
+    private String battleStatus;
+    private long battleStatusChecked;
     private int shopIndex;
     private boolean shopSelling;
     private String shopDialogue;
@@ -66,6 +68,8 @@ final class NativeScreens {
             selection = null;
             battleMessage = null;
             battleMode = null;
+            battleStatus = null;
+            battleStatusChecked = 0;
             shopIndex = 0;
             shopSelling = false;
             shopDialogue = null;
@@ -79,10 +83,18 @@ final class NativeScreens {
         if (!(screen instanceof BattleScreen) || !PixelmonText.enabled()) return;
         BattleScreen battle = (BattleScreen) screen;
         Object mode = battle.bm == null ? null : battle.bm.getMode();
+        long now = System.nanoTime();
         if (mode != battleMode) {
             battleMode = mode;
             selection = null;
+            battleStatus = battleStatus(battle);
+            battleStatusChecked = now;
             PixelmonText.say(summary(), false);
+        } else if (now - battleStatusChecked >= 1_000_000_000L) {
+            battleStatusChecked = now;
+            String status = battleStatus(battle);
+            if (!status.equals(battleStatus)) PixelmonText.say(status, false);
+            battleStatus = status;
         }
         String message = battle.battleLog == null ? null : get(Fields.BATTLE_MESSAGE, battle.battleLog);
         if (message != null && !message.equals(battleMessage)) PixelmonText.say(message, false);
@@ -131,7 +143,16 @@ final class NativeScreens {
                 && key != GLFW.GLFW_KEY_SPACE && key != GLFW.GLFW_KEY_R
                 && key != GLFW.GLFW_KEY_PAGE_UP && key != GLFW.GLFW_KEY_PAGE_DOWN) return false;
         List<Target> targets = targets(current);
-        if (targets.isEmpty()) return false;
+        if (targets.isEmpty()) {
+            if (current instanceof BattleScreen && (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_SPACE)) {
+                BattleScreen battle = (BattleScreen) current;
+                if (battle.battleLog != null && battle.bm != null && battle.bm.hasMoreMessages()) {
+                    battle.battleLog.acknowledge();
+                    return true;
+                }
+            }
+            return false;
+        }
         Target focused = currentTarget(targets);
         switch (key) {
             case GLFW.GLFW_KEY_TAB:
@@ -236,10 +257,7 @@ final class NativeScreens {
         PixelmonText.add(lines, title(screen));
         if (screen instanceof BattleScreen) {
             BattleScreen battle = (BattleScreen) screen;
-            if (battle.bm != null) {
-                battleLine(lines, battle.bm, false);
-                battleLine(lines, battle.bm, true);
-            }
+            PixelmonText.add(lines, battleStatus(battle));
             if (battle.battleLog != null) PixelmonText.add(lines, get(Fields.BATTLE_MESSAGE, battle.battleLog));
         } else if (screen instanceof PokeCheckerScreen) {
             PixelmonText.add(lines, PixelmonText.pokemon(get(Fields.SUMMARY_POKEMON, screen), true));
@@ -261,12 +279,21 @@ final class NativeScreens {
         return PixelmonText.sentences(lines);
     }
 
-    private void battleLine(Set<String> lines, ClientBattleManager battle, boolean opponent) {
-        PixelmonClientData[] team = opponent ? battle.displayedEnemyPokemon : battle.displayedOurPokemon;
+    private String battleStatus(BattleScreen screen) {
+        ClientBattleManager battle = screen.bm;
+        if (battle == null) return "";
+        Set<String> lines = new LinkedHashSet<>();
+        battleLine(lines, battle.displayedOurPokemon, "battle.ours", false);
+        battleLine(lines, battle.displayedAllyPokemon, "battle.ally", false);
+        battleLine(lines, battle.displayedEnemyPokemon, "battle.opponent", true);
+        return PixelmonText.sentences(lines);
+    }
+
+    private void battleLine(Set<String> lines, PixelmonClientData[] team, String role, boolean opponent) {
         if (team == null) return;
         for (PixelmonClientData pokemon : team) {
             if (pokemon != null && pokemon.species != null) {
-                lines.add(PixelmonText.tr(opponent ? "battle.opponent" : "battle.ours", PixelmonText.combatant(pokemon, opponent)));
+                lines.add(PixelmonText.tr(role, PixelmonText.combatant(pokemon, opponent)));
             }
         }
     }

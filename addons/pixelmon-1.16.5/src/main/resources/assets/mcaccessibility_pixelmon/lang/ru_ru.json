@@ -28,6 +28,7 @@
   "mcaccessibility_pixelmon.page.next": "Следующая страница",
   "mcaccessibility_pixelmon.battle.title": "Битва покемонов",
   "mcaccessibility_pixelmon.battle.ours": "Ваш покемон: %s",
+  "mcaccessibility_pixelmon.battle.ally": "Союзник: %s",
   "mcaccessibility_pixelmon.battle.opponent": "Противник: %s",
   "mcaccessibility_pixelmon.battle.shields": "Щиты: %s из %s",
   "mcaccessibility_pixelmon.battle.button.bag": "Сумка",
