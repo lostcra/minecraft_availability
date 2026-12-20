@@ -1,0 +1,38 @@
+plugins {
+    id 'fabric-loom' version '1.10.5'
+}
+
+def projectRoot = file('../..')
+def properties = new Properties()
+file("${projectRoot}/gradle.properties").withInputStream { properties.load(it) }
+version = properties.getProperty('mod_version')
+group = properties.getProperty('maven_group')
+
+dependencies {
+    minecraft 'com.mojang:minecraft:1.18.2'
+    mappings loom.officialMojangMappings()
+    modImplementation 'net.fabricmc:fabric-loader:0.18.4'
+}
+
+sourceSets.main.java {
+    srcDirs 'src/main/java', "${projectRoot}/src/main/java"
+    include 'com/github/lostcra/mcaccessibility/legacy/**'
+    include 'com/github/lostcra/mcaccessibility/navigation/LegacyInventoryNavigator.java'
+    include 'com/github/lostcra/mcaccessibility/navigation/SlotNavigation.java'
+    include 'com/github/lostcra/mcaccessibility/tts/SpeechTextProcessor.java'
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.release = 17
+    options.encoding = 'UTF-8'
+}
+
+processResources {
+    inputs.property 'version', version
+    filesMatching('fabric.mod.json') {
+        expand version: version
+    }
+    from("${projectRoot}/src/main/resources") {
+        include 'assets/mcaccessibility/lang/en_us.json', 'assets/mcaccessibility/lang/ru_ru.json'
+    }
+}
