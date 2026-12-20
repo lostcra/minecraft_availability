@@ -136,11 +136,11 @@ Source code is located under `src/main/java/com/github/lostcra/mcaccessibility`:
 ### Building
 The repository includes cross-platform build scripts with automatic discovery of Java 25 and `.minecraft` libraries:
 
-Local builds use the `-dev` version. Release builds require the maintainer's approval. Before installing a development build, move any other Minecraft Availability JAR out of `mods` so Fabric loads a single copy.
+Builds from `codex/dev` use a `-dev` version. The `v1.0.0` tag builds the stable release. Before installing a development build, move any other Minecraft Availability JAR out of `mods` so Fabric loads a single copy.
 
 **On Windows (PowerShell):**
 ```powershell
-# Build mod JAR (minecraft_availability-0.5.0-dev.1.jar):
+# Build mod JAR (minecraft_availability-1.0.0.jar):
 .\compile.ps1
 
 # Build and copy directly into .minecraft/mods:
