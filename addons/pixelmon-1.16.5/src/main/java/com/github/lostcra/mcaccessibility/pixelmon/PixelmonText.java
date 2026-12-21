@@ -3,7 +3,9 @@ package com.github.lostcra.mcaccessibility.pixelmon;
 import com.github.lostcra.mcaccessibility.tts.SpeechTextProcessor;
 import com.mojang.text2speech.Narrator;
 import com.pixelmonmod.pixelmon.api.pokemon.Pokemon;
+import com.pixelmonmod.pixelmon.api.pokemon.Element;
 import com.pixelmonmod.pixelmon.api.pokemon.ability.Ability;
+import com.pixelmonmod.pixelmon.api.pokemon.stats.BattleStatsType;
 import com.pixelmonmod.pixelmon.battles.attacks.Attack;
 import com.pixelmonmod.pixelmon.battles.attacks.ImmutableAttack;
 import com.pixelmonmod.pixelmon.battles.status.StatusType;
@@ -92,6 +94,17 @@ final class PixelmonText {
         info.add(tr("pokemon.hp", name, pokemon.getPokemonLevel(), pokemon.getHealth(), pokemon.getMaxHealth()));
         if (pokemon.isFainted()) info.add(tr("pokemon.fainted"));
         if (details) {
+            List<String> types = new ArrayList<>();
+            for (Element type : pokemon.getForm().getTypes()) types.add(I18n.get(type.getTranslationKey()));
+            if (!types.isEmpty()) info.add(tr("pokemon.types", String.join(", ", types)));
+            if (pokemon.getGender() != null) info.add(I18n.get(pokemon.getGender().getTranslationKey()));
+            if (pokemon.getGrowth() != null) info.add(tr("pokemon.growth", I18n.get(pokemon.getGrowth().getTranslationKey())));
+            if (pokemon.getBall() != null) info.add(tr("pokemon.ball", I18n.get(pokemon.getBall().getTranslationKey())));
+            if (pokemon.getNature() != null) info.add(tr("pokemon.nature", I18n.get(pokemon.getNature().getTranslationKey())));
+            info.add(tr("pokemon.progress", pokemon.getExperience(), pokemon.getFriendship()));
+            if (pokemon.getOriginalTrainer() != null && !pokemon.getOriginalTrainer().trim().isEmpty()) {
+                info.add(tr("pokemon.trainer", pokemon.getOriginalTrainer()));
+            }
             Ability ability = pokemon.getAbility();
             if (ability != null) {
                 String key = ability.getTranslationKey();
@@ -99,12 +112,31 @@ final class PixelmonText {
                 info.add(tr("pokemon.ability", title));
                 if (I18n.exists(key + ".description")) info.add(I18n.get(key + ".description"));
             }
-            for (Attack attack : pokemon.getMoveset()) {
-                if (attack != null) info.add(move(attack));
-            }
-            if (!pokemon.getHeldItem().isEmpty()) info.add(tr("pokemon.held", item(pokemon.getHeldItem())));
+            info.add(pokemonMoves(pokemon));
+            info.add(tr("pokemon.held", item(pokemon.getHeldItem())));
         }
         return sentences(info);
+    }
+
+    static String pokemonMoves(Pokemon pokemon) {
+        if (pokemon == null || pokemon.isEgg()) return tr("empty");
+        List<String> moves = new ArrayList<>();
+        for (Attack attack : pokemon.getMoveset()) {
+            String text = move(attack);
+            if (!text.isEmpty()) moves.add(text);
+        }
+        return moves.isEmpty() ? tr("pokemon.moves.empty") : sentences(moves);
+    }
+
+    static String pokemonStats(Pokemon pokemon) {
+        if (pokemon == null || pokemon.isEgg()) return tr("empty");
+        List<String> stats = new ArrayList<>();
+        stats.add(tr("pokemon.stats", pokemon.getFormattedDisplayName().getString()));
+        for (BattleStatsType stat : BattleStatsType.getEVIVStatValues()) {
+            stats.add(tr("pokemon.stat", I18n.get(stat.getTranslationKey()), pokemon.getStats().get(stat),
+                    pokemon.getIVs().getStat(stat), pokemon.getEVs().getStat(stat)));
+        }
+        return sentences(stats);
     }
 
     static String move(Attack attack) {
@@ -127,11 +159,13 @@ final class PixelmonText {
         }
         double health = pokemon.health == null ? -1 : pokemon.health.get();
         String summary = tr("pokemon.level", name, pokemon.level);
-        if (health >= 0 && pokemon.maxHealth > 0) {
-            summary = opponent ? tr("pokemon.percent", name, pokemon.level,
-                    Math.max(0, Math.min(100, Math.round(100 * health / pokemon.maxHealth))))
-                    : tr("pokemon.hp", name, pokemon.level, Math.round(health), pokemon.maxHealth);
-        }
+        if (Double.isFinite(health) && health >= 0 && pokemon.maxHealth > 0) {
+            summary = tr("pokemon.hp", name, pokemon.level, Math.round(health), pokemon.maxHealth);
+            if (opponent) {
+                summary += ". " + tr("pokemon.percent",
+                        Math.max(0, Math.min(100, Math.round(100 * health / pokemon.maxHealth))));
+            }
+        } else summary += ". " + tr("battle.health.wait");
         if (health == 0) return summary + ". " + tr("pokemon.fainted");
         if (pokemon.maxShields > 0) summary += ". " + tr("battle.shields", pokemon.shields, pokemon.maxShields);
         if (pokemon.status > 0) {

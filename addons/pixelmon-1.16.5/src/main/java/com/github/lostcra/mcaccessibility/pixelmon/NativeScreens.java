@@ -3,6 +3,8 @@ package com.github.lostcra.mcaccessibility.pixelmon;
 import com.github.lostcra.mcaccessibility.navigation.SlotNavigation;
 import com.mojang.blaze3d.matrix.MatrixStack;
 import com.pixelmonmod.pixelmon.api.pokemon.Pokemon;
+import com.pixelmonmod.pixelmon.api.storage.PokemonStorage;
+import com.pixelmonmod.pixelmon.api.storage.StoragePosition;
 import com.pixelmonmod.pixelmon.client.gui.battles.BattleScreen;
 import com.pixelmonmod.pixelmon.client.gui.battles.ClientBattleManager;
 import com.pixelmonmod.pixelmon.client.gui.battles.PixelmonClientData;
@@ -12,6 +14,7 @@ import com.pixelmonmod.pixelmon.client.gui.battles.battleScreens.BattleMenuEleme
 import com.pixelmonmod.pixelmon.client.gui.battles.battleScreens.BattleMenuScreen;
 import com.pixelmonmod.pixelmon.client.gui.battles.battleScreens.BattleScreen.ActionButton;
 import com.pixelmonmod.pixelmon.client.gui.battles.battleScreens.ChooseAttack;
+import com.pixelmonmod.pixelmon.client.gui.battles.battleScreens.MenuReuseElement;
 import com.pixelmonmod.pixelmon.client.gui.battles.battleScreens.PokemonMenuButton;
 import com.pixelmonmod.pixelmon.client.gui.battles.battleScreens.screens.bag.ItemMenuButton;
 import com.pixelmonmod.pixelmon.client.gui.npc.AbstractShopScreen;
@@ -20,6 +23,8 @@ import com.pixelmonmod.pixelmon.client.gui.npc.ShopkeeperScreen;
 import com.pixelmonmod.pixelmon.client.gui.pc.PCScreen;
 import com.pixelmonmod.pixelmon.client.gui.pc.PokemonScreen;
 import com.pixelmonmod.pixelmon.client.gui.pokechecker.PokeCheckerScreen;
+import com.pixelmonmod.pixelmon.client.gui.pokechecker.PokeCheckerMovesScreen;
+import com.pixelmonmod.pixelmon.client.gui.pokechecker.PokeCheckerStatsScreen;
 import com.pixelmonmod.pixelmon.client.gui.raids.RaidButton;
 import com.pixelmonmod.pixelmon.client.gui.raids.RaidStartScreen;
 import com.pixelmonmod.pixelmon.client.gui.starter.ChooseStarterScreen;
@@ -27,6 +32,7 @@ import com.pixelmonmod.pixelmon.client.gui.starter.StarterButton;
 import com.pixelmonmod.pixelmon.client.gui.starter.StarterScreenPhase;
 import com.pixelmonmod.pixelmon.client.gui.widgets.SWSHButton;
 import com.pixelmonmod.pixelmon.client.gui.widgets.PixelmonWidget;
+import com.pixelmonmod.pixelmon.client.storage.ClientStorageManager;
 import com.pixelmonmod.pixelmon.config.starter.Starter;
 import com.pixelmonmod.pixelmon.config.starter.StarterList;
 import com.pixelmonmod.pixelmon.battles.raids.RaidData;
@@ -44,6 +50,7 @@ import net.minecraft.client.gui.widget.button.Button;
 import net.minecraft.client.gui.widget.TextFieldWidget;
 import net.minecraft.client.gui.IGuiEventListener;
 import net.minecraft.client.gui.screen.Screen;
+import net.minecraftforge.fml.common.ObfuscationReflectionHelper;
 import org.apache.logging.log4j.LogManager;
 import org.lwjgl.glfw.GLFW;
 
@@ -73,7 +80,12 @@ final class NativeScreens {
             shopIndex = 0;
             shopSelling = false;
             shopDialogue = null;
-            if (supports(next)) PixelmonText.say(title(next), true);
+            if (next instanceof PokeCheckerScreen) {
+                PixelmonText.say(cardPage((PokeCheckerScreen) next), true);
+            } else if (supports(next)) {
+                PixelmonText.say(next instanceof BattleScreen
+                        ? title(next) + ". " + PixelmonText.tr("battle.health.help") : title(next), true);
+            }
         }
         if (screen instanceof ShopkeeperScreen) {
             String dialogue = shopDialogue();
@@ -110,6 +122,21 @@ final class NativeScreens {
             return true;
         }
         if (current.getFocused() instanceof TextFieldWidget) return false;
+        if (current instanceof BattleScreen && key == GLFW.GLFW_KEY_H && (modifiers & command) == 0) {
+            PixelmonText.say(readBattleHealth((BattleScreen) current), true);
+            return true;
+        }
+        if (current instanceof PokeCheckerScreen && (modifiers & command) == 0) {
+            PokeCheckerScreen card = (PokeCheckerScreen) current;
+            if (key == GLFW.GLFW_KEY_R) {
+                PixelmonText.say(cardPage(card), true);
+                return true;
+            }
+            if (key == GLFW.GLFW_KEY_1 || key == GLFW.GLFW_KEY_2 || key == GLFW.GLFW_KEY_3) {
+                openCardPage(card, key);
+                return true;
+            }
+        }
         if (current instanceof PCScreen && (focusedField(Fields.PC_SEARCH, current)
                 || focusedField(Fields.PC_RENAME, current))) return false;
         if (isStarterIntro(current) && (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_SPACE)) {
@@ -199,9 +226,19 @@ final class NativeScreens {
     }
 
     private void activate(Screen current, Target target) {
+        if (!target.enabled) {
+            PixelmonText.say(target.text, true);
+            return;
+        }
+        ClientBattleManager battle = current instanceof BattleScreen ? ((BattleScreen) current).bm : null;
+        Object previousMode = battle == null ? null : battle.getMode();
         current.mouseClicked(target.centerX(), target.centerY(), 0);
         if (Minecraft.getInstance().screen != current) return;
         current.mouseReleased(target.centerX(), target.centerY(), 0);
+        if (battle != null && previousMode != battle.getMode()) {
+            selection = null;
+            return;
+        }
         if (current instanceof PCScreen && target.id.startsWith("page.")) {
             selection = null;
             PixelmonText.say(summary(), true);
@@ -211,6 +248,27 @@ final class NativeScreens {
         Target focused = currentTarget(next);
         selection = focused == null && !next.isEmpty() ? next.get(0) : focused;
         if (selection != null) PixelmonText.say(selection.text, true);
+    }
+
+    private static void openCardPage(PokeCheckerScreen card, int key) {
+        PokemonStorage storage = get(Fields.SUMMARY_STORAGE, card);
+        StoragePosition position = get(Fields.SUMMARY_POSITION, card);
+        Screen parent = get(Fields.SUMMARY_PARENT, card);
+        if (storage == null || position == null) return;
+        Screen next;
+        switch (key) {
+            case GLFW.GLFW_KEY_2: next = new PokeCheckerMovesScreen(storage, position, parent); break;
+            case GLFW.GLFW_KEY_3: next = new PokeCheckerStatsScreen(storage, position, parent); break;
+            default: next = new PokeCheckerScreen(storage, position, parent); break;
+        }
+        Minecraft.getInstance().setScreen(next);
+    }
+
+    private static String cardPage(PokeCheckerScreen card) {
+        Pokemon pokemon = get(Fields.SUMMARY_POKEMON, card);
+        if (card instanceof PokeCheckerStatsScreen) return PixelmonText.pokemonStats(pokemon);
+        if (card instanceof PokeCheckerMovesScreen) return PixelmonText.pokemonMoves(pokemon);
+        return PixelmonText.pokemon(pokemon, true) + ". " + PixelmonText.tr("party.card.help");
     }
 
     private void move(List<Target> targets, Target focused, int x, int y) {
@@ -284,9 +342,20 @@ final class NativeScreens {
         if (battle == null) return "";
         Set<String> lines = new LinkedHashSet<>();
         battleLine(lines, battle.displayedOurPokemon, "battle.ours", false);
+        if (lines.isEmpty() && ClientStorageManager.party != null) {
+            PixelmonClientData active = battle.getCurrentPokemon();
+            if (active != null && active.species != null) {
+                lines.add(PixelmonText.tr("battle.ours", PixelmonText.combatant(active, false)));
+            }
+        }
         battleLine(lines, battle.displayedAllyPokemon, "battle.ally", false);
         battleLine(lines, battle.displayedEnemyPokemon, "battle.opponent", true);
         return PixelmonText.sentences(lines);
+    }
+
+    private String readBattleHealth(BattleScreen battle) {
+        String text = battleStatus(battle);
+        return text.isEmpty() ? PixelmonText.tr("battle.health.wait") : text;
     }
 
     private void battleLine(Set<String> lines, PixelmonClientData[] team, String role, boolean opponent) {
@@ -332,6 +401,7 @@ final class NativeScreens {
             return PixelmonText.tr(isStarterIntro(screen) ? "starter.intro" : "starter.title");
         }
         if (screen instanceof BattleScreen) return PixelmonText.tr("battle.title");
+        if (screen instanceof PokeCheckerScreen) return PixelmonText.tr("party.card");
         if (screen instanceof AbstractShopScreen) return PixelmonText.tr("shop.title");
         if (screen instanceof PCScreen) return PixelmonText.tr("pc.title");
         if (screen instanceof RaidStartScreen) return PixelmonText.tr("raid.title");
@@ -348,8 +418,11 @@ final class NativeScreens {
         if (current instanceof BattleScreen) {
             BattleScreen battle = (BattleScreen) current;
             BattleBaseScreen panel = get(Fields.BATTLE_PANEL, current);
-            if (panel != null) {
-                widgetTargets(panel.children(), "battle.", result);
+            if (panel != null && battle.bm != null && panel.getMode() == battle.bm.getMode()) {
+                Set<IGuiEventListener> controls = new LinkedHashSet<>(list(Fields.SCREEN_BUTTONS, panel));
+                controls.addAll(panel.children());
+                if (!(panel instanceof ChooseAttack)) controls.removeIf(control -> control instanceof ActionButton);
+                widgetTargets(new ArrayList<>(controls), "battle.", result);
                 if (panel instanceof BattleMenuScreen) {
                     BattleMenuElement<?> menu = get(Fields.BATTLE_MENU, panel);
                     if (menu != null) battleMenuTargets(menu, result);
@@ -405,6 +478,11 @@ final class NativeScreens {
 
     private void battleMenuTargets(BattleMenuElement<?> menu, List<Target> result) {
         widgetTargets(menu.getPageButtons(), "battle.list.", result);
+        MenuReuseElement reuse = get(Fields.MENU_REUSE, menu);
+        if (reuse != null) {
+            String message = get(Fields.REUSE_MESSAGE, reuse);
+            addCustom(result, "battle.reuse", reuse, Fields.MENU_BOUNDS, message);
+        }
         Integer x = get(Fields.MENU_X, menu);
         Integer y = get(Fields.MENU_Y, menu);
         Integer height = get(Fields.MENU_HEIGHT, menu);
@@ -450,11 +528,12 @@ final class NativeScreens {
         for (int i = 0; i < widgets.size(); i++) {
             if (!(widgets.get(i) instanceof Button)) continue;
             Button button = (Button) widgets.get(i);
-            if (!button.active || !button.visible) continue;
+            if (!button.visible || (!button.active && !(button instanceof ActionButton))) continue;
             String label = button.getMessage().getString();
             if (button instanceof ActionButton) {
                 ActionButton action = (ActionButton) button;
                 label = PixelmonText.tr("battle.button." + action.button.name().toLowerCase(Locale.ROOT));
+                if (!button.active) label = PixelmonText.tr("minecraft.unavailable", label);
             } else if (button instanceof ChooseAttack.MoveButton) {
                 label = PixelmonText.move(((ChooseAttack.MoveButton) button).getAttack());
             } else if (button instanceof ItemMenuButton) {
@@ -467,7 +546,7 @@ final class NativeScreens {
     }
 
     private static void addWidget(List<Target> result, String id, Widget widget, String label) {
-        result.add(new Target(id, widget.x, widget.y, widget.getWidth(), widget.getHeight(), label));
+        result.add(new Target(id, widget.x, widget.y, widget.getWidth(), widget.getHeight(), label, widget.active));
     }
 
     private static void addCustom(List<Target> result, String id, Object object, Field[] rectangle, String label) {
@@ -489,7 +568,7 @@ final class NativeScreens {
         AbstractGui.fill(pose, x + width, y, x + width + 1, y + height, color);
     }
 
-    private static Field field(Class<?> owner, String name) {
+    static Field field(Class<?> owner, String name) {
         try {
             Field field = owner.getDeclaredField(name);
             field.setAccessible(true);
@@ -501,7 +580,7 @@ final class NativeScreens {
     }
 
     @SuppressWarnings("unchecked")
-    private static <T> T get(Field field, Object target) {
+    static <T> T get(Field field, Object target) {
         if (field == null) return null;
         try {
             return (T) field.get(target);
@@ -528,14 +607,22 @@ final class NativeScreens {
         private static final Field STARTER_LABEL = field(SWSHButton.class, "text");
         private static final Field[] STARTER_BOUNDS = bounds(SWSHButton.class);
         private static final Field BATTLE_PANEL = field(BattleScreen.class, "currentScreen");
+        // Pixelmon adds the battle action buttons to Screen.buttons without registering them as children.
+        private static final Field SCREEN_BUTTONS = screenButtons();
         private static final Field BATTLE_MENU = field(BattleMenuScreen.class, "menuElement");
         private static final Field BATTLE_EVOLUTION = field(ChooseAttack.class, "evoButton");
         private static final Field MENU_PAGE = field(BattleMenuElement.class, "page");
         private static final Field MENU_X = field(PixelmonWidget.class, "x");
         private static final Field MENU_Y = field(PixelmonWidget.class, "y");
         private static final Field MENU_HEIGHT = field(PixelmonWidget.class, "height");
+        private static final Field[] MENU_BOUNDS = {MENU_X, MENU_Y, field(PixelmonWidget.class, "width"), MENU_HEIGHT};
+        private static final Field MENU_REUSE = field(BattleMenuElement.class, "reuseElement");
+        private static final Field REUSE_MESSAGE = field(MenuReuseElement.class, "message");
         private static final Field BATTLE_MESSAGE = field(BattleLogElement.class, "activeMessage");
         private static final Field SUMMARY_POKEMON = field(PokeCheckerScreen.class, "pokemon");
+        private static final Field SUMMARY_STORAGE = field(PokeCheckerScreen.class, "storage");
+        private static final Field SUMMARY_POSITION = field(PokeCheckerScreen.class, "position");
+        private static final Field SUMMARY_PARENT = field(PokeCheckerScreen.class, "parent");
         private static final Field SHOP_MODE = field(ShopkeeperScreen.class, "screen");
         private static final Field PC_BOX = field(PokemonScreen.class, "boxNumber");
         private static final Field PC_LEFT = field(PokemonScreen.class, "pcLeft");
@@ -550,20 +637,34 @@ final class NativeScreens {
         private static final Field RAID_BUTTONS = field(RaidStartScreen.class, "buttons");
         private static final Field RAID_LABEL = field(RaidButton.class, "text");
         private static final Field[] RAID_BOUNDS = bounds(RaidButton.class);
+
+        private static Field screenButtons() {
+            try {
+                return ObfuscationReflectionHelper.findField(Screen.class, "field_230710_m_");
+            } catch (ObfuscationReflectionHelper.UnableToFindFieldException error) {
+                return field(Screen.class, "buttons");
+            }
+        }
     }
 
     private static final class Target {
         private final String id;
         private final int x, y, width, height;
         private final String text;
+        private final boolean enabled;
 
         private Target(String id, int x, int y, int width, int height, String text) {
+            this(id, x, y, width, height, text, true);
+        }
+
+        private Target(String id, int x, int y, int width, int height, String text, boolean enabled) {
             this.id = id;
             this.x = x;
             this.y = y;
             this.width = width;
             this.height = height;
             this.text = text;
+            this.enabled = enabled;
         }
 
         private int centerX() { return x + width / 2; }

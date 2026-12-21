@@ -1,16 +1,10 @@
 package com.github.lostcra.mcaccessibility.pixelmon;
 
-import com.github.lostcra.mcaccessibility.navigation.SlotNavigation;
 import com.pixelmonmod.pixelmon.entities.pixelmon.PixelmonEntity;
-import java.util.ArrayList;
 import java.util.LinkedHashSet;
-import java.util.List;
 import java.util.Set;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.screen.inventory.ContainerScreen;
 import net.minecraft.client.settings.NarratorStatus;
-import net.minecraft.inventory.container.Slot;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.math.EntityRayTraceResult;
 import net.minecraft.util.text.ChatType;
@@ -28,9 +22,8 @@ import org.lwjgl.glfw.GLFW;
 @Mod.EventBusSubscriber(modid = PixelmonAccess.ID, value = Dist.CLIENT)
 public final class ClientEvents {
     private static final NativeScreens SCREENS = new NativeScreens();
+    private static final InventoryNavigation INVENTORY = new InventoryNavigation();
     private static final MinecraftScreens MINECRAFT_SCREENS = new MinecraftScreens();
-    private static ContainerScreen<?> inventory;
-    private static Slot inventorySlot;
     private static ItemStack held = ItemStack.EMPTY;
     private static int hotbar = -1;
     private static String tooltip;
@@ -53,7 +46,7 @@ public final class ClientEvents {
         int key = event.getKeyCode();
         int modifiers = event.getModifiers();
         if (shortcut(client, key, modifiers)
-                || inventoryKey(event.getGui(), key)
+                || INVENTORY.key(event.getGui(), key, modifiers)
                 || SCREENS.key(event.getGui(), key, modifiers)
                 || MINECRAFT_SCREENS.key(event.getGui(), key, event.getScanCode(), modifiers)) {
             event.setCanceled(true);
@@ -66,10 +59,7 @@ public final class ClientEvents {
         Minecraft client = Minecraft.getInstance();
         SCREENS.update(client.screen);
         MINECRAFT_SCREENS.update(client.screen);
-        if (inventory != null && inventory != client.screen) {
-            inventory = null;
-            inventorySlot = null;
-        }
+        INVENTORY.update(client.screen);
         if (client.player == null || client.screen != null || !PixelmonText.enabled()) {
             held = ItemStack.EMPTY;
             hotbar = -1;
@@ -86,7 +76,7 @@ public final class ClientEvents {
 
     @SubscribeEvent
     public static void tooltip(RenderTooltipEvent.PostText event) {
-        if (!PixelmonText.enabled() || inventory != null || event.getStack().isEmpty()) return;
+        if (!PixelmonText.enabled() || INVENTORY.focused(Minecraft.getInstance().screen) || event.getStack().isEmpty()) return;
         Set<String> lines = new LinkedHashSet<>();
         event.getLines().forEach(line -> PixelmonText.add(lines, line.getString()));
         PixelmonText.expandItemDescription(event.getStack(), lines);
@@ -112,11 +102,7 @@ public final class ClientEvents {
     public static void draw(GuiScreenEvent.DrawScreenEvent.Post event) {
         SCREENS.draw(event.getGui(), event.getMatrixStack());
         MINECRAFT_SCREENS.draw(event.getGui(), event.getMatrixStack());
-        if (PixelmonText.enabled() && inventory != null && inventory == event.getGui()
-                && inventorySlot != null && inventorySlot.isActive()) {
-            NativeScreens.outline(event.getMatrixStack(), inventory.getGuiLeft() + inventorySlot.x,
-                    inventory.getGuiTop() + inventorySlot.y, 16, 16);
-        }
+        INVENTORY.draw(event.getGui(), event.getMatrixStack());
     }
 
     private static boolean shortcut(Minecraft client, int key, int modifiers) {
@@ -137,17 +123,6 @@ public final class ClientEvents {
             client.setScreen(new PartyScreen());
             return true;
         }
-        if (key == GLFW.GLFW_KEY_I && client.screen instanceof ContainerScreen) {
-            if (inventory == client.screen) {
-                inventory = null;
-                inventorySlot = null;
-                PixelmonText.say(PixelmonText.tr("inventory.leave"), true);
-            } else {
-                inventory = (ContainerScreen<?>) client.screen;
-                focusItem(readableSlots(inventory), 0);
-            }
-            return true;
-        }
         if (key == GLFW.GLFW_KEY_R && client.screen == null && client.player != null) {
             if (client.hitResult instanceof EntityRayTraceResult
                     && ((EntityRayTraceResult) client.hitResult).getEntity() instanceof PixelmonEntity) {
@@ -163,45 +138,5 @@ public final class ClientEvents {
             return true;
         }
         return false;
-    }
-
-    private static boolean inventoryKey(Screen screen, int key) {
-        if (!PixelmonText.enabled() || inventory == null || screen != inventory) return false;
-        if (key == GLFW.GLFW_KEY_ESCAPE) {
-            inventory = null;
-            inventorySlot = null;
-            PixelmonText.say(PixelmonText.tr("inventory.leave"), true);
-            return true;
-        }
-        if (key != GLFW.GLFW_KEY_LEFT && key != GLFW.GLFW_KEY_RIGHT && key != GLFW.GLFW_KEY_UP
-                && key != GLFW.GLFW_KEY_DOWN && key != GLFW.GLFW_KEY_R && key != GLFW.GLFW_KEY_TAB) return false;
-        List<Slot> slots = readableSlots(inventory);
-        int index = slots.indexOf(inventorySlot);
-        if (index < 0 || key == GLFW.GLFW_KEY_R) {
-            focusItem(slots, Math.max(0, index));
-        } else if (key == GLFW.GLFW_KEY_TAB) {
-            focusItem(slots, Math.floorMod(index + (Screen.hasShiftDown() ? -1 : 1), slots.size()));
-        } else {
-            int x = key == GLFW.GLFW_KEY_LEFT ? -1 : key == GLFW.GLFW_KEY_RIGHT ? 1 : 0;
-            int y = key == GLFW.GLFW_KEY_UP ? -1 : key == GLFW.GLFW_KEY_DOWN ? 1 : 0;
-            Slot neighbor = SlotNavigation.findNeighbor(slots, inventorySlot, x, y, true, slot -> slot.x, slot -> slot.y);
-            focusItem(slots, neighbor == null ? index : slots.indexOf(neighbor));
-        }
-        return true;
-    }
-
-    private static List<Slot> readableSlots(ContainerScreen<?> container) {
-        List<Slot> slots = new ArrayList<>();
-        for (Slot slot : container.getMenu().slots) {
-            if (slot.isActive() && slot.x >= 0 && slot.y >= 0) slots.add(slot);
-        }
-        return slots;
-    }
-
-    private static void focusItem(List<Slot> slots, int index) {
-        inventorySlot = slots.isEmpty() ? null : slots.get(index);
-        if (inventorySlot == null) PixelmonText.say(PixelmonText.tr("inventory.empty"), true);
-        else PixelmonText.say(PixelmonText.tr("inventory.slot", inventorySlot.index + 1,
-                PixelmonText.item(inventorySlot.getItem())), true);
     }
 }
