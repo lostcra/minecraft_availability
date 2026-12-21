@@ -52,7 +52,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6.5.0
         with:
           gradle-version: '8.14.3'
-      - run: gradle -p ports/fabric-legacy -PminecraftVersion=1.16.5 build --stacktrace
+      - run: gradle -p ports/fabric-legacy build --stacktrace
       - run: gradle -p ports/api build --stacktrace
       - uses: actions/upload-artifact@v7.0.2
         with:

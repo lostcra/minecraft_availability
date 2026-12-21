@@ -5,15 +5,14 @@ plugins {
 def projectRoot = file('../..')
 def properties = new Properties()
 file("${projectRoot}/gradle.properties").withInputStream { properties.load(it) }
-def minecraftVersion = providers.gradleProperty('minecraftVersion').getOrElse('1.16.5')
-def isMaintained = minecraftVersion == '1.16.5'
-version = isMaintained ? properties.getProperty('mod_version') : '1.1.0-dev.3'
-group = properties.getProperty('maven_group')
-def javaVersions = ['1.16.5': 8, '1.18.2': 17]
-if (!javaVersions.containsKey(minecraftVersion)) {
-    throw new GradleException("Unsupported Minecraft target: ${minecraftVersion}")
+def minecraftVersion = '1.16.5'
+def requestedVersion = providers.gradleProperty('minecraftVersion').getOrElse(minecraftVersion)
+if (requestedVersion != minecraftVersion) {
+    throw new GradleException("This Fabric project builds Minecraft ${minecraftVersion}. Requested: ${requestedVersion}")
 }
-def javaVersion = javaVersions[minecraftVersion]
+def javaVersion = 8
+version = properties.getProperty('mod_version')
+group = properties.getProperty('maven_group')
 layout.buildDirectory = layout.projectDirectory.dir("build/${minecraftVersion}")
 base.archivesName = "minecraft_availability-${minecraftVersion}"
 
@@ -24,24 +23,19 @@ dependencies {
 }
 
 sourceSets.main.java {
-    srcDirs 'src/main/java', "${projectRoot}/src/main/java"
+    srcDirs 'src/main/java', 'src/1.16.5/java', "${projectRoot}/src/main/java"
     include 'com/github/lostcra/mcaccessibility/legacy/**'
     include 'com/github/lostcra/mcaccessibility/navigation/LegacyInventoryNavigator.java'
     include 'com/github/lostcra/mcaccessibility/navigation/SlotNavigation.java'
     include 'com/github/lostcra/mcaccessibility/tts/SpeechTextProcessor.java'
-    if (isMaintained) {
-        srcDir 'src/1.16.5/java'
-        include 'com/github/lostcra/mcaccessibility/api/**'
-        include 'com/github/lostcra/mcaccessibility/config/AccessibilityConfig.java'
-        include 'com/github/lostcra/mcaccessibility/config/CustomSynthesizerConfig.java'
-        include 'com/github/lostcra/mcaccessibility/config/SynthesizerFinder.java'
-        include 'com/github/lostcra/mcaccessibility/tts/SpeechBackend.java'
-        include 'com/github/lostcra/mcaccessibility/tts/CustomCommandBackend.java'
-        include 'com/github/lostcra/mcaccessibility/tts/WindowsSapiBackend.java'
-        def replaced = [file('src/main/java/com/github/lostcra/mcaccessibility/legacy/LegacySpeech.java'),
-                        file("${projectRoot}/src/main/java/com/github/lostcra/mcaccessibility/api/ScreenLabel.java")]
-        exclude { replaced.contains(it.file) }
-    }
+    include 'com/github/lostcra/mcaccessibility/api/**'
+    include 'com/github/lostcra/mcaccessibility/config/AccessibilityConfig.java'
+    include 'com/github/lostcra/mcaccessibility/config/CustomSynthesizerConfig.java'
+    include 'com/github/lostcra/mcaccessibility/config/SynthesizerFinder.java'
+    include 'com/github/lostcra/mcaccessibility/tts/SpeechBackend.java'
+    include 'com/github/lostcra/mcaccessibility/tts/CustomCommandBackend.java'
+    include 'com/github/lostcra/mcaccessibility/tts/WindowsSapiBackend.java'
+    exclude { it.file == file("${projectRoot}/src/main/java/com/github/lostcra/mcaccessibility/api/ScreenLabel.java") }
 }
 
 tasks.withType(JavaCompile).configureEach {
@@ -49,11 +43,8 @@ tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
 }
 
-if (isMaintained) {
-    sourceSets.main.resources {
-        srcDir 'src/1.16.5/resources'
-        exclude { it.file == file('src/main/resources/fabric.mod.json') }
-    }
+sourceSets.main.resources {
+    srcDir 'src/1.16.5/resources'
 }
 
 processResources {
