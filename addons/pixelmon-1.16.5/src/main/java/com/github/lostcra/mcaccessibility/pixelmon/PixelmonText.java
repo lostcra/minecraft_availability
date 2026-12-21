@@ -5,6 +5,7 @@ import com.pixelmonmod.pixelmon.api.pokemon.Pokemon;
 import com.pixelmonmod.pixelmon.api.pokemon.Element;
 import com.pixelmonmod.pixelmon.api.pokemon.ability.Ability;
 import com.pixelmonmod.pixelmon.api.pokemon.stats.BattleStatsType;
+import com.pixelmonmod.pixelmon.api.config.PixelmonServerConfig;
 import com.pixelmonmod.pixelmon.battles.attacks.Attack;
 import com.pixelmonmod.pixelmon.battles.attacks.ImmutableAttack;
 import com.pixelmonmod.pixelmon.battles.status.StatusType;
@@ -34,6 +35,14 @@ final class PixelmonText {
     }
 
     static String pokemon(Pokemon pokemon, boolean details) {
+        return pokemon(pokemon, details, details);
+    }
+
+    static String pokemonProfile(Pokemon pokemon) {
+        return pokemon(pokemon, true, false);
+    }
+
+    private static String pokemon(Pokemon pokemon, boolean details, boolean moves) {
         if (pokemon == null) return tr("empty");
         String name = pokemon.getFormattedDisplayName().getString();
         if (pokemon.isEgg()) return name;
@@ -49,6 +58,9 @@ final class PixelmonText {
             if (pokemon.getBall() != null) info.add(tr("pokemon.ball", I18n.get(pokemon.getBall().getTranslationKey())));
             if (pokemon.getNature() != null) info.add(tr("pokemon.nature", I18n.get(pokemon.getNature().getTranslationKey())));
             info.add(tr("pokemon.progress", pokemon.getExperience(), pokemon.getFriendship()));
+            if (pokemon.getPokemonLevel() < PixelmonServerConfig.maxLevel) {
+                info.add(tr("pokemon.next_level", Math.max(0, pokemon.getExperienceToLevelUp() - pokemon.getExperience())));
+            }
             if (pokemon.getOriginalTrainer() != null && !pokemon.getOriginalTrainer().trim().isEmpty()) {
                 info.add(tr("pokemon.trainer", pokemon.getOriginalTrainer()));
             }
@@ -59,7 +71,7 @@ final class PixelmonText {
                 info.add(tr("pokemon.ability", title));
                 if (I18n.exists(key + ".description")) info.add(I18n.get(key + ".description"));
             }
-            info.add(pokemonMoves(pokemon));
+            if (moves) info.add(pokemonMoves(pokemon));
             info.add(tr("pokemon.held", item(pokemon.getHeldItem())));
         }
         return sentences(info);
@@ -92,11 +104,24 @@ final class PixelmonText {
         String name = I18n.exists(move.getTranslationKey()) ? I18n.get(move.getTranslationKey()) : move.getAttackName();
         List<String> details = new ArrayList<>();
         details.add(tr("move.pp", name, attack.pp, attack.getMaxPP()));
-        if (attack.getType() != null) details.add(I18n.get(attack.getType().getTranslationKey()));
+        describeMove(move, details);
+        return sentences(details);
+    }
+
+    static String learnableMove(ImmutableAttack move) {
+        List<String> details = new ArrayList<>();
+        details.add(move.getLocalizedName());
+        details.add(tr("move.base_pp", move.getPPBase()));
+        describeMove(move, details);
+        return sentences(details);
+    }
+
+    private static void describeMove(ImmutableAttack move, List<String> details) {
+        if (move.getAttackType() != null) details.add(I18n.get(move.getAttackType().getTranslationKey()));
+        if (move.getAttackCategory() != null) details.add(move.getAttackCategory().getLocalizedName());
         if (move.getBasePower() > 0) details.add(tr("move.power", move.getBasePower()));
         if (move.getAccuracy() > 0) details.add(tr("move.accuracy", move.getAccuracy()));
         if (I18n.exists(move.getDescriptionKey())) details.add(I18n.get(move.getDescriptionKey()));
-        return sentences(details);
     }
 
     static String combatant(PixelmonClientData pokemon, boolean opponent) {
