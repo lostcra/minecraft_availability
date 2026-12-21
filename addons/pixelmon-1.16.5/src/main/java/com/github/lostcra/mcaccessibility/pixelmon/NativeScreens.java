@@ -12,6 +12,7 @@ import com.pixelmonmod.pixelmon.battles.attacks.Attack;
 import com.pixelmonmod.pixelmon.battles.attacks.ZMove;
 import com.pixelmonmod.pixelmon.api.storage.PokemonStorage;
 import com.pixelmonmod.pixelmon.api.storage.StoragePosition;
+import com.pixelmonmod.pixelmon.client.gui.battles.AttackData;
 import com.pixelmonmod.pixelmon.client.gui.battles.BattleScreen;
 import com.pixelmonmod.pixelmon.client.gui.battles.ClientBattleManager;
 import com.pixelmonmod.pixelmon.client.gui.battles.PixelmonClientData;
@@ -78,7 +79,8 @@ final class NativeScreens {
     private Screen screen;
     private Target selection;
     private String battleMessage;
-    private Object battleMode;
+    private BattleMode battleMode;
+    private String moveReplacementPrompt;
     private String battleStatus;
     private long battleStatusChecked;
     private final ShopNavigation shop = new ShopNavigation();
@@ -94,6 +96,7 @@ final class NativeScreens {
             selection = null;
             battleMessage = null;
             battleMode = null;
+            moveReplacementPrompt = null;
             battleStatus = null;
             battleStatusChecked = 0;
             shop.reset();
@@ -112,7 +115,17 @@ final class NativeScreens {
         }
         if (!(screen instanceof BattleScreen) || !PixelmonText.enabled()) return;
         BattleScreen battle = (BattleScreen) screen;
-        Object mode = battle.bm == null ? null : battle.bm.getMode();
+        BattleMode mode = battle.bm == null ? null : battle.bm.getMode();
+        if (isMoveReplacement(mode)) {
+            String prompt = moveReplacementPrompt(battle.bm);
+            if (mode != battleMode || !Objects.equals(prompt, moveReplacementPrompt)) {
+                selection = null;
+                PixelmonText.say(prompt, true);
+            }
+            battleMode = mode;
+            moveReplacementPrompt = prompt;
+            return;
+        }
         long now = System.nanoTime();
         if (mode != battleMode) {
             battleMode = mode;
@@ -377,16 +390,21 @@ final class NativeScreens {
     private String summary() {
         if (isStarterIntro(screen)) return PixelmonText.tr("starter.intro");
         Set<String> lines = new LinkedHashSet<>();
-        PixelmonText.add(lines, title(screen));
+        if (!(screen instanceof BattleScreen)) PixelmonText.add(lines, title(screen));
         if (screen instanceof BattleScreen) {
             BattleScreen battle = (BattleScreen) screen;
-            if (battle.bm != null && battle.bm.getMode() == BattleMode.APPLY_TO_POKEMON && battle.bm.itemToUse != null) {
-                PixelmonText.add(lines, PixelmonText.tr("battle.choose_recipient", PixelmonText.item(battle.bm.itemToUse.getItemStack())));
-            } else if (battle.bm != null && battle.bm.getMode() == BattleMode.CHOOSE_TARGETS) {
-                PixelmonText.add(lines, PixelmonText.tr("battle.choose_target"));
+            if (battle.bm != null && isMoveReplacement(battle.bm.getMode())) {
+                PixelmonText.add(lines, moveReplacementPrompt(battle.bm));
+            } else {
+                PixelmonText.add(lines, title(screen));
+                if (battle.bm != null && battle.bm.getMode() == BattleMode.APPLY_TO_POKEMON && battle.bm.itemToUse != null) {
+                    PixelmonText.add(lines, PixelmonText.tr("battle.choose_recipient", PixelmonText.item(battle.bm.itemToUse.getItemStack())));
+                } else if (battle.bm != null && battle.bm.getMode() == BattleMode.CHOOSE_TARGETS) {
+                    PixelmonText.add(lines, PixelmonText.tr("battle.choose_target"));
+                }
+                PixelmonText.add(lines, battleStatus(battle));
+                if (battle.battleLog != null) PixelmonText.add(lines, get(Fields.BATTLE_MESSAGE, battle.battleLog));
             }
-            PixelmonText.add(lines, battleStatus(battle));
-            if (battle.battleLog != null) PixelmonText.add(lines, get(Fields.BATTLE_MESSAGE, battle.battleLog));
         } else if (screen instanceof PokeCheckerScreen) {
             PixelmonText.add(lines, cardPage((PokeCheckerScreen) screen));
         } else if (screen instanceof AbstractShopScreen) {
@@ -462,6 +480,10 @@ final class NativeScreens {
         if (current instanceof BattleScreen) {
             BattleScreen battle = (BattleScreen) current;
             BattleBaseScreen panel = get(Fields.BATTLE_PANEL, current);
+            if (battle.bm != null && isMoveReplacement(battle.bm.getMode())) {
+                if (panel != null && panel.getMode() == battle.bm.getMode()) moveReplacementTargets(battle, result);
+                return result;
+            }
             if (panel != null && battle.bm != null && panel.getMode() == battle.bm.getMode()) {
                 Set<IGuiEventListener> controls = new LinkedHashSet<>(list(Fields.SCREEN_BUTTONS, panel));
                 controls.addAll(panel.children());
@@ -522,6 +544,54 @@ final class NativeScreens {
         }
         widgetTargets(current.children(), "screen.", result);
         return result;
+    }
+
+    private static boolean isMoveReplacement(BattleMode mode) {
+        return mode == BattleMode.REPLACE_ATTACK || mode == BattleMode.YES_NO_REPLACE_MOVE;
+    }
+
+    private static Pokemon learningPokemon(AttackData pending) {
+        return ClientStorageManager.party == null ? null : ClientStorageManager.party.find(pending.pokemonUUID);
+    }
+
+    private static String moveReplacementPrompt(ClientBattleManager battle) {
+        if (battle.newAttackList.isEmpty()) return "";
+        AttackData pending = battle.newAttackList.get(0);
+        Pokemon pokemon = learningPokemon(pending);
+        if (pokemon == null || pending.attack.getMove() == null) return "";
+        String newMove = pending.attack.getMove().getLocalizedName();
+        if (battle.getMode() == BattleMode.REPLACE_ATTACK) {
+            return PixelmonText.tr("learn_move.prompt", pokemon.getFormattedDisplayName().getString(), PixelmonText.move(pending.attack));
+        }
+        if (battle.selectedAttack == -1) return PixelmonText.tr("learn_move.confirm_skip", newMove);
+        if (battle.selectedAttack < 0 || battle.selectedAttack >= pokemon.getMoveset().size()) return "";
+        Attack old = pokemon.getMoveset().get(battle.selectedAttack);
+        if (old == null || old.getMove() == null) return "";
+        return PixelmonText.tr("learn_move.confirm_replace", old.getMove().getLocalizedName(), newMove);
+    }
+
+    private static void moveReplacementTargets(BattleScreen battle, List<Target> result) {
+        if (battle.bm.newAttackList.isEmpty()) return;
+        AttackData pending = battle.bm.newAttackList.get(0);
+        Pokemon pokemon = learningPokemon(pending);
+        if (pokemon == null || pending.attack.getMove() == null) return;
+        // Pixelmon draws these controls directly and handles clicks relative to the center of the screen.
+        int x = battle.width / 2;
+        int y = battle.height / 2;
+        if (battle.bm.getMode() == BattleMode.YES_NO_REPLACE_MOVE) {
+            result.add(new Target("learn_move.no", x + 63, y + 5, 45, 26, PixelmonText.tr("learn_move.no")));
+            result.add(new Target("learn_move.yes", x + 63, y - 33, 45, 26, PixelmonText.tr("learn_move.yes")));
+            return;
+        }
+        for (int i = 0; i < pokemon.getMoveset().size(); i++) {
+            String move = PixelmonText.move(pokemon.getMoveset().get(i));
+            if (!move.isEmpty()) {
+                result.add(new Target("learn_move.slot." + i, x - 30, y - 94 + 22 * i, 150, 22,
+                        PixelmonText.tr("learn_move.replace", move)));
+            }
+        }
+        result.add(new Target("learn_move.skip", x - 30, y + 3, 150, 22,
+                PixelmonText.tr("learn_move.skip", pending.attack.getMove().getLocalizedName())));
     }
 
     private void pcTargets(PCScreen current, List<Target> result) {

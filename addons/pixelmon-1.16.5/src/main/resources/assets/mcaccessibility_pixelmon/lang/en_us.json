@@ -1,4 +1,11 @@
 {
+  "mcaccessibility_pixelmon.learn_move.prompt": "%s can learn a new move. Use Tab or the arrow keys to choose a move to replace or skip learning. Press Enter to continue. New move. %s",
+  "mcaccessibility_pixelmon.learn_move.replace": "Replace %s",
+  "mcaccessibility_pixelmon.learn_move.skip": "Skip learning %s",
+  "mcaccessibility_pixelmon.learn_move.confirm_replace": "Replace %s with %s? Use Tab or the arrow keys to choose Yes or No, then press Enter.",
+  "mcaccessibility_pixelmon.learn_move.confirm_skip": "Skip learning %s? Use Tab or the arrow keys to choose Yes or No, then press Enter.",
+  "mcaccessibility_pixelmon.learn_move.yes": "Yes",
+  "mcaccessibility_pixelmon.learn_move.no": "No, return to the move list",
   "mcaccessibility_pixelmon.party.title": "Pokémon party",
   "mcaccessibility_pixelmon.party.slot": "Party slot %s. %s",
   "mcaccessibility_pixelmon.party.unavailable": "Waiting for party data",

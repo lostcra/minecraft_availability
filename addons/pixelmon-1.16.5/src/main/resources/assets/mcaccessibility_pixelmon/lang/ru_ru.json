@@ -1,4 +1,11 @@
 {
+  "mcaccessibility_pixelmon.learn_move.prompt": "%s может выучить новый приём. Нажмите Tab или стрелки, чтобы выбрать приём для замены или пропустить изучение. Нажмите Enter, чтобы продолжить. Новый приём. %s",
+  "mcaccessibility_pixelmon.learn_move.replace": "Заменить %s",
+  "mcaccessibility_pixelmon.learn_move.skip": "Пропустить изучение приёма %s",
+  "mcaccessibility_pixelmon.learn_move.confirm_replace": "Заменить приём %s на %s? Выберите «Да» или «Нет» клавишей Tab или стрелками и нажмите Enter.",
+  "mcaccessibility_pixelmon.learn_move.confirm_skip": "Пропустить изучение приёма %s? Выберите «Да» или «Нет» клавишей Tab или стрелками и нажмите Enter.",
+  "mcaccessibility_pixelmon.learn_move.yes": "Да",
+  "mcaccessibility_pixelmon.learn_move.no": "Нет, вернуться к списку приёмов",
   "mcaccessibility_pixelmon.party.title": "Команда покемонов",
   "mcaccessibility_pixelmon.party.slot": "Место в команде %s. %s",
   "mcaccessibility_pixelmon.party.unavailable": "Ожидание данных о команде",
