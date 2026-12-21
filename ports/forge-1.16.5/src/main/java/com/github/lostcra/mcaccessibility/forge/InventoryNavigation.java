@@ -18,6 +18,8 @@ import net.minecraft.client.gui.screen.inventory.ContainerScreen;
 import net.minecraft.client.gui.screen.inventory.InventoryScreen;
 import net.minecraft.client.gui.widget.TextFieldWidget;
 import net.minecraft.client.gui.widget.Widget;
+import net.minecraft.client.resources.I18n;
+import net.minecraft.entity.player.PlayerInventory;
 import net.minecraft.inventory.container.Slot;
 import net.minecraft.item.ItemStack;
 import org.lwjgl.glfw.GLFW;
@@ -138,11 +140,11 @@ final class InventoryNavigation {
             if (!slot.isActive() || slot.x < 0 || slot.y < 0) continue;
             InventorySections.Section section = inventory instanceof InventoryScreen
                     ? InventorySections.playerSlot(slot.index)
-                    : Minecraft.getInstance().player != null && slot.container == Minecraft.getInstance().player.inventory
-                    ? InventorySections.Section.ITEMS : InventorySections.Section.CONTAINER;
+                    : playerSection(slot);
             Rectangle bounds = new Rectangle(inventory.getGuiLeft() + slot.x, inventory.getGuiTop() + slot.y, 16, 16);
             groups.computeIfAbsent(section, unused -> new ArrayList<>()).add(new Control("slot." + slot.index, bounds,
-                    () -> readSlot(slot, false), () -> readSlot(slot, true), () -> click(bounds, 0), () -> click(bounds, 1)));
+                    () -> readSlot(slot, section, false), () -> readSlot(slot, section, true),
+                    () -> click(bounds, 0), () -> click(bounds, 1)));
         }
         List<Control> controls = new ArrayList<>();
         for (IGuiEventListener element : inventory.children()) {
@@ -171,6 +173,12 @@ final class InventoryNavigation {
         return result;
     }
 
+    private static InventorySections.Section playerSection(Slot slot) {
+        if (!(slot.container instanceof PlayerInventory)) return InventorySections.Section.CONTAINER;
+        if (PlayerInventory.isHotbarSlot(slot.getSlotIndex())) return InventorySections.Section.HOTBAR;
+        return InventorySections.Section.ITEMS;
+    }
+
     private void addWidget(List<Control> group, Widget widget, String label, int button) {
         Rectangle bounds = new Rectangle(widget.x, widget.y, widget.getWidth(), widget.getHeight());
         group.add(new Control("widget." + group.size(), bounds, () -> label, () -> label,
@@ -183,12 +191,12 @@ final class InventoryNavigation {
         if (screen == Minecraft.getInstance().screen) screen.mouseReleased(bounds.getCenterX(), bounds.getCenterY(), button);
     }
 
-    private String readSlot(Slot slot, boolean details) {
-        ItemStack stack = slot.getItem();
-        String name = details ? ForgeSpeech.item(stack) : stack.isEmpty() ? ForgeSpeech.tr("empty")
-                : stack.getHoverName().getString() + (stack.getCount() > 1 ? ". " + ForgeSpeech.tr("item.count", stack.getCount()) : "");
-        String result = ForgeSpeech.tr("inventory.slot", slot.index + 1, name);
-        if (details && Minecraft.getInstance().player != null) {
+    private String readSlot(Slot slot, InventorySections.Section section, boolean includeCarried) {
+        String item = ForgeSpeech.item(slot.getItem());
+        String result = section == InventorySections.Section.HOTBAR
+                ? I18n.get("mcaccessibility.inventory.hotbar_slot", slot.getSlotIndex() + 1) + ". " + item
+                : ForgeSpeech.tr("inventory.slot", slot.index + 1, item);
+        if (includeCarried && Minecraft.getInstance().player != null) {
             ItemStack carried = Minecraft.getInstance().player.inventory.getCarried();
             if (!carried.isEmpty()) result += ". " + ForgeSpeech.tr("inventory.carried", ForgeSpeech.item(carried));
         }

@@ -25,6 +25,7 @@ public final class PixelmonAccess {
     public PixelmonAccess() {
         ModLoadingContext.get().registerExtensionPoint(ExtensionPoint.DISPLAYTEST,
                 () -> Pair.of(() -> FMLNetworkConstants.IGNORESERVERONLY, (remote, server) -> true));
+        PixelmonRussianPack.register(Minecraft.getInstance().getResourcePackRepository());
         ForgeAccessibility.register(new ForgeAccessibility.Addon() {
             private final NativeScreens screens = new NativeScreens();
 

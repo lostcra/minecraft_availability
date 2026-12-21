@@ -14,7 +14,7 @@ import java.util.zip.ZipFile;
 
 public final class AddonInstaller {
     public static final String PIXELMON_URL =
-            "https://raw.githubusercontent.com/lostcra/minecraft_availability/9b1caddb45eb0fb283640229a189155a916b4758/1.16.5/minecraft_availability-pixelmon-1.16.5-1.0.0-dev.5.jar";
+            "https://raw.githubusercontent.com/lostcra/minecraft_availability/11d87f897f1053cd50855dd51e4ac4c00ed8b774/1.16.5/minecraft_availability-pixelmon-1.16.5-1.0.0-dev.6.jar";
 
     public enum Loader {
         FABRIC("fabric.mod.json"), FORGE("META-INF/mods.toml");

@@ -27,7 +27,7 @@ public final class LegacyInventoryNavigator {
     private final Consumer<String> speak;
     private final BiConsumer<EditBox, Boolean> setEditFocus;
     private final Function<Slot, String> slotDetails;
-    private final Slot[] selections = new Slot[3];
+    private final Slot[] selections = new Slot[4];
     private int group;
     private boolean wasEditing;
 
@@ -151,7 +151,7 @@ public final class LegacyInventoryNavigator {
         List<Slot> slots = groups.get(group);
         if (!slots.contains(selections[group])) selections[group] = slots.get(0);
         if (screen instanceof InventoryScreen) {
-            String[] sections = {"items", "crafting", "equipment"};
+            String[] sections = {"items", "hotbar", "crafting", "equipment"};
             announce(selections[group], I18n.get("mcaccessibility.forge.inventory.section." + sections[group]) + ". ");
             return;
         }
@@ -166,7 +166,8 @@ public final class LegacyInventoryNavigator {
         if (slot == null) return;
         int index = ((SlotAccessor) slot).mcaccess$getContainerSlot();
         String label;
-        switch (screen instanceof InventoryScreen ? 0 : group) {
+        int labelGroup = screen instanceof InventoryScreen ? (group == 1 ? 2 : 0) : group;
+        switch (labelGroup) {
             case 1:
                 label = I18n.get("mcaccessibility.inventory.grid_slot", index / 9, index % 9 + 1);
                 break;
@@ -189,13 +190,16 @@ public final class LegacyInventoryNavigator {
         List<Slot> container = new ArrayList<>();
         List<Slot> inventory = new ArrayList<>();
         List<Slot> hotbar = new ArrayList<>();
+        List<Slot> crafting = new ArrayList<>();
+        List<Slot> equipment = new ArrayList<>();
         for (Slot slot : screen.getMenu().slots) {
             if (!slot.isActive() || slot.x < 0 || slot.y < 0) continue;
             if (screen instanceof InventoryScreen) {
                 switch (InventorySections.playerSlot(slot.index)) {
-                    case ITEMS: container.add(slot); break;
-                    case CRAFTING: inventory.add(slot); break;
-                    case EQUIPMENT: hotbar.add(slot); break;
+                    case ITEMS: inventory.add(slot); break;
+                    case HOTBAR: hotbar.add(slot); break;
+                    case CRAFTING: crafting.add(slot); break;
+                    case EQUIPMENT: equipment.add(slot); break;
                     default: break;
                 }
             } else if (!(slot.container instanceof Inventory)) {
@@ -210,6 +214,11 @@ public final class LegacyInventoryNavigator {
         container.sort(positions);
         inventory.sort(positions);
         hotbar.sort(positions);
+        if (screen instanceof InventoryScreen) {
+            crafting.sort(positions);
+            equipment.sort(positions);
+            return Arrays.asList(inventory, hotbar, crafting, equipment);
+        }
         return Arrays.asList(container, inventory, hotbar);
     }
 }

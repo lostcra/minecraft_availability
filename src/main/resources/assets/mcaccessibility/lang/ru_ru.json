@@ -369,6 +369,7 @@
   "mcaccessibility.addons.installed": "Установлено %s. Перезапустите Minecraft, чтобы загрузить аддон.",
   "mcaccessibility.addons.failed": "Не удалось установить аддон. %s",
   "mcaccessibility.forge.inventory.section.items": "Инвентарь",
+  "mcaccessibility.forge.inventory.section.hotbar": "Панель быстрого доступа",
   "mcaccessibility.forge.inventory.section.crafting": "Крафт",
   "mcaccessibility.forge.inventory.section.equipment": "Броня и вторая рука",
   "mcaccessibility.forge.inventory.section.tabs": "Вкладки",

@@ -369,6 +369,7 @@
   "mcaccessibility.addons.installed": "Installed %s. Restart Minecraft to load it.",
   "mcaccessibility.addons.failed": "Installation failed. %s",
   "mcaccessibility.forge.inventory.section.items": "Inventory",
+  "mcaccessibility.forge.inventory.section.hotbar": "Hotbar",
   "mcaccessibility.forge.inventory.section.crafting": "Crafting",
   "mcaccessibility.forge.inventory.section.equipment": "Armor and off hand",
   "mcaccessibility.forge.inventory.section.tabs": "Tabs",

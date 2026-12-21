@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.function.BiConsumer;
+import java.util.function.Supplier;
 import net.minecraft.client.gui.recipebook.RecipeBookGui;
 import net.minecraft.client.gui.recipebook.RecipeBookPage;
 import net.minecraft.client.gui.recipebook.RecipeTabToggleWidget;
@@ -62,7 +63,10 @@ final class ForgeRecipeControls {
         for (int i = 0; i < rows.size(); i++) {
             RecipeWidget row = rows.get(i);
             if (row.visible && row.getCollection() != null) {
-                append(recipes, "recipe." + i, bounds(row), row.getRecipe().getResultItem().getHoverName().getString(), click);
+                Rectangle bounds = bounds(row);
+                Supplier<String> describe = () -> ForgeSpeech.item(row.getRecipe().getResultItem());
+                recipes.add(new Control("recipe." + i, bounds, describe, describe,
+                        () -> click.accept(bounds, 0), () -> click.accept(bounds, 1)));
             }
         }
         ToggleWidget first = ForgeUi.get(Fields.FIRST_ARROW, page);
