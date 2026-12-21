@@ -65,7 +65,8 @@ public final class LegacySettingsScreen extends Screen {
             toggle(x + 156, 128, "advanced.inv_keys", config::isKeyboardInventoryNav, config::setKeyboardInventoryNav);
         }
         button(x, 152, tr(speechPage ? "tab.narration" : "tab.synthesizer"), this::switchTab);
-        button(x + 156, 152, new TranslatableComponent("gui.done"), this::onClose);
+        button(x + 156, 152, tr("addons.title"), () -> minecraft.setScreen(new LegacyAddonsScreen(this)));
+        button(width / 2 - 75, 176, new TranslatableComponent("gui.done"), this::onClose);
     }
 
     private boolean discovering;

@@ -1,5 +1,6 @@
 package com.github.lostcra.mcaccessibility.config;
 
+import com.github.lostcra.mcaccessibility.addons.AddonInstaller;
 import com.github.lostcra.mcaccessibility.tts.CustomCommandBackend;
 import com.github.lostcra.mcaccessibility.tts.SpeechBackend;
 import com.github.lostcra.mcaccessibility.tts.SpeechEngine;
@@ -7,6 +8,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.CycleButton;
+import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.StringWidget;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.ConfirmScreen;
@@ -16,14 +18,20 @@ import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 
 import java.util.List;
+import java.io.IOException;
+import java.nio.file.Path;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import java.util.function.Consumer;
 
 public class AccessibilitySettingsScreen extends Screen {
     public static final int TAB_SYNTHESIZER = 0;
     public static final int TAB_SPEECH = 1;
     private static final int TAB_NARRATION = 2;
+    private static final int TAB_ADDONS = 3;
     private static final String[] TAB_LABELS = {
-            "mcaccessibility.tab.synthesizer", "mcaccessibility.tab.speech", "mcaccessibility.tab.narration"
+            "mcaccessibility.tab.synthesizer", "mcaccessibility.tab.speech", "mcaccessibility.tab.narration",
+            "mcaccessibility.addons.title"
     };
 
     private static int activeTab = TAB_SYNTHESIZER;
@@ -31,6 +39,9 @@ public class AccessibilitySettingsScreen extends Screen {
     private final Screen parent;
     private SpeechBackend currentBackend;
     private Button deleteButton;
+    private boolean installingAddon;
+    private String addonSource = "";
+    private Component addonStatus = Component.translatable("mcaccessibility.addons.empty");
 
     public AccessibilitySettingsScreen(Screen parent) {
         super(Component.translatable("mcaccessibility.settings.title"));
@@ -43,7 +54,7 @@ public class AccessibilitySettingsScreen extends Screen {
         this.currentBackend = SpeechEngine.getInstance().getActiveBackend(config);
         int cx = this.width / 2;
         int contentWidth = Math.min(310, this.width - 12);
-        int tabWidth = (contentWidth - 8) / 3;
+        int tabWidth = (contentWidth - 12) / TAB_LABELS.length;
         int left = cx - contentWidth / 2;
 
         // 1. Title
@@ -65,6 +76,9 @@ public class AccessibilitySettingsScreen extends Screen {
             case TAB_NARRATION:
                 initNarrationTab(left, contentY, contentWidth, config);
                 break;
+            case TAB_ADDONS:
+                initAddonsTab(left, contentY, contentWidth);
+                break;
             case TAB_SPEECH:
                 initSpeechTab(cx, contentY, config);
                 break;
@@ -75,10 +89,52 @@ public class AccessibilitySettingsScreen extends Screen {
         }
 
         int bottomY = this.height - 26;
+        tabWidth = (contentWidth - 8) / 3;
         addGuideButton(left, bottomY, tabWidth, "mcaccessibility.tab.tutorial", false);
         addGuideButton(left + tabWidth + 4, bottomY, tabWidth, "mcaccessibility.tab.addons", true);
         addRenderableWidget(Button.builder(CommonComponents.GUI_DONE, btn -> onClose())
                 .bounds(left + 2 * (tabWidth + 4), bottomY, tabWidth, 20).build());
+    }
+
+    private void initAddonsTab(int x, int y, int width) {
+        addRenderableOnly(new StringWidget(x, y, width, 16, addonStatus, this.font));
+        EditBox source = addRenderableWidget(new EditBox(this.font, x, y + 22, width, 20,
+                Component.translatable("mcaccessibility.addons.source")));
+        source.setMaxLength(2048);
+        source.setValue(addonSource);
+        source.setResponder(value -> addonSource = value);
+        Button install = addRenderableWidget(Button.builder(Component.translatable("mcaccessibility.addons.install"),
+                button -> installAddon(button)).bounds(x, y + 48, width, 20).build());
+        install.active = !installingAddon;
+    }
+
+    private void installAddon(Button button) {
+        String source = addonSource;
+        if (installingAddon) return;
+        if (source.isBlank()) {
+            SpeechEngine.getInstance().speak(Component.translatable("mcaccessibility.addons.source").getString(), true);
+            return;
+        }
+        installingAddon = true;
+        button.active = false;
+        Path game = net.fabricmc.loader.api.FabricLoader.getInstance().getGameDir();
+        addonStatus = Component.translatable("mcaccessibility.addons.installing");
+        SpeechEngine.getInstance().speak(addonStatus.getString(), true);
+        CompletableFuture.supplyAsync(() -> {
+            try {
+                return AddonInstaller.install(game, AddonInstaller.Loader.FABRIC, source);
+            } catch (IOException | RuntimeException error) {
+                throw new CompletionException(error);
+            }
+        }).whenComplete((file, error) -> minecraft.execute(() -> {
+            installingAddon = false;
+            addonStatus = error == null ? Component.translatable("mcaccessibility.addons.installed", file)
+                    : Component.translatable("mcaccessibility.addons.failed", error.getCause().getMessage());
+            if (minecraft.gui.screen() == this && activeTab == TAB_ADDONS) {
+                rebuildWidgets();
+                SpeechEngine.getInstance().speak(addonStatus.getString(), true);
+            }
+        }));
     }
 
     private void selectTab(int tabIndex) {

@@ -6,3 +6,5 @@ pluginManagement {
 }
 
 rootProject.name = 'minecraft_availability-pixelmon'
+include 'forge-base'
+project(':forge-base').projectDir = file('../../ports/forge-1.16.5')

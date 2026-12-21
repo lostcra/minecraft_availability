@@ -4,7 +4,7 @@
 
 Сборки для 26.3 и 1.16.5 опубликованы отдельными артефактами в GitHub Actions. Далее описаны возможности версии 26.3. [Выбрать сборку](https://github.com/lostcra/minecraft_availability/actions/workflows/development-builds.yml?query=branch%3Acodex%2Fdev)
 
-Для Pixelmon 1.16.5 используется отдельный профиль Forge. Его JAR сейчас содержит и базовое озвучивание Minecraft, и поддержку Pixelmon. [Как устроена версия 1.16.5](docs/minecraft-compatibility.md#minecraft-1165) · [Установка и управление Pixelmon](addons/pixelmon-1.16.5/README.md)
+Для Minecraft 1.16.5 есть самостоятельная базовая сборка Forge. Аддон Pixelmon подключается к ней отдельным JAR. [Как устроена версия 1.16.5](docs/minecraft-compatibility.md#minecraft-1165) · [Установка и управление Pixelmon](addons/pixelmon-1.16.5/README.md)
 
 Мод превращает интерфейс Minecraft в полностью озвучиваемое рабочее пространство с поддержкой системных и сторонних синтезаторов речи, посимвольной навигации, звуковых сигналов и продуманного управления с клавиатуры.
 

@@ -2,7 +2,6 @@ package com.github.lostcra.mcaccessibility.config;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
-import net.fabricmc.loader.api.FabricLoader;
 
 import java.io.File;
 import java.io.FileReader;
@@ -14,6 +13,11 @@ import java.util.List;
 public class AccessibilityConfig {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static AccessibilityConfig instance;
+    private static File configDirectory = new File("config");
+
+    public static void setConfigDirectory(File directory) {
+        configDirectory = directory;
+    }
 
     public static boolean isWindows() {
         return System.getProperty("os.name", "").toLowerCase().contains("win");
@@ -89,11 +93,7 @@ public class AccessibilityConfig {
     }
 
     private static File getConfigFile() {
-        try {
-            return FabricLoader.getInstance().getConfigDir().resolve("minecraft_availability.json").toFile();
-        } catch (Throwable t) {
-            return new File("config/minecraft_availability.json");
-        }
+        return new File(configDirectory, "minecraft_availability.json");
     }
 
     public boolean isMasterEnabled() { return masterEnabled; }

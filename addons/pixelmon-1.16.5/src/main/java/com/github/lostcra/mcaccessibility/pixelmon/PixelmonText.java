@@ -1,7 +1,6 @@
 package com.github.lostcra.mcaccessibility.pixelmon;
 
-import com.github.lostcra.mcaccessibility.tts.SpeechTextProcessor;
-import com.mojang.text2speech.Narrator;
+import com.github.lostcra.mcaccessibility.forge.ForgeSpeech;
 import com.pixelmonmod.pixelmon.api.pokemon.Pokemon;
 import com.pixelmonmod.pixelmon.api.pokemon.Element;
 import com.pixelmonmod.pixelmon.api.pokemon.ability.Ability;
@@ -11,72 +10,20 @@ import com.pixelmonmod.pixelmon.battles.attacks.ImmutableAttack;
 import com.pixelmonmod.pixelmon.battles.status.StatusType;
 import com.pixelmonmod.pixelmon.client.gui.battles.PixelmonClientData;
 import com.pixelmonmod.pixelmon.items.PixelmonItem;
-import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.chat.NarratorChatListener;
 import net.minecraft.client.resources.I18n;
 import net.minecraft.util.text.TextFormatting;
 import net.minecraft.item.ItemStack;
-import net.minecraft.client.util.ITooltipFlag;
-import org.apache.logging.log4j.LogManager;
 
 final class PixelmonText {
-    private static Narrator narrator;
-    private static boolean initialized;
-    private static boolean enabled = true;
-
     private PixelmonText() {}
 
-    static boolean enabled() {
-        return enabled;
-    }
-
-    static void toggle() {
-        enabled = !enabled;
-        deliver(tr(enabled ? "minecraft.speech.on" : "minecraft.speech.off"), true);
-    }
-
-    static void say(String text, boolean interrupt) {
-        if (enabled) deliver(text, interrupt);
-    }
-
-    private static void deliver(String text, boolean interrupt) {
-        if (text == null || text.trim().isEmpty()) return;
-        if (!initialized) {
-            initialized = true;
-            try {
-                for (Field field : NarratorChatListener.class.getDeclaredFields()) {
-                    if (field.getType() == Narrator.class) {
-                        field.setAccessible(true);
-                        narrator = (Narrator) field.get(NarratorChatListener.INSTANCE);
-                        break;
-                    }
-                }
-            } catch (ReflectiveOperationException | RuntimeException error) {
-                LogManager.getLogger(PixelmonAccess.ID).warn("Could not use the Minecraft narrator", error);
-            }
-        }
-        if (narrator != null && narrator.active()) narrator.say(SpeechTextProcessor.translateEmojis(text), interrupt);
-    }
-
-    static void stop() {
-        if (narrator != null && narrator.active()) narrator.clear();
-    }
-
-    static String item(ItemStack stack) {
-        if (stack.isEmpty()) return tr("empty");
-        Set<String> details = new LinkedHashSet<>();
-        details.add(stack.getHoverName().getString());
-        if (stack.getCount() > 1) details.add(tr("item.count", stack.getCount()));
-        stack.getTooltipLines(Minecraft.getInstance().player, ITooltipFlag.TooltipFlags.NORMAL)
-                .forEach(line -> add(details, line.getString()));
-        expandItemDescription(stack, details);
-        return sentences(details);
-    }
+    static boolean enabled() { return ForgeSpeech.enabled(); }
+    static void say(String text, boolean interrupt) { ForgeSpeech.say(text, interrupt); }
+    static String item(ItemStack stack) { return ForgeSpeech.item(stack); }
 
     static void expandItemDescription(ItemStack stack, Set<String> details) {
         if (!(stack.getItem() instanceof PixelmonItem)) return;

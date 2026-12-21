@@ -8,6 +8,7 @@ import net.minecraft.client.gui.screens.recipebook.OverlayRecipeComponent;
 import net.minecraft.client.gui.screens.recipebook.RecipeBookComponent;
 import net.minecraft.client.gui.screens.recipebook.RecipeBookPage;
 import net.minecraft.client.gui.screens.recipebook.RecipeButton;
+import net.minecraft.client.gui.screens.recipebook.RecipeBookTabButton;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.crafting.Recipe;
 import org.spongepowered.asm.mixin.Mixin;
@@ -17,6 +18,7 @@ public interface RecipeAccess {
     @Mixin(RecipeBookComponent.class)
     interface Book {
         @Accessor("recipeBookPage") RecipeBookPage mcaccess$page();
+        @Accessor("tabButtons") List<RecipeBookTabButton> mcaccess$tabs();
     }
 
     @Mixin(RecipeBookPage.class)

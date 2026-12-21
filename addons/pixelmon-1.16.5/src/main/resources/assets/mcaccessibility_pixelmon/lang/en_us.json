@@ -1,21 +1,4 @@
 {
-  "mcaccessibility_pixelmon.minecraft.speech.on": "Game narration enabled",
-  "mcaccessibility_pixelmon.minecraft.speech.off": "Game narration disabled",
-  "mcaccessibility_pixelmon.minecraft.chat.on": "Chat narration enabled",
-  "mcaccessibility_pixelmon.minecraft.chat.off": "Chat narration disabled",
-  "mcaccessibility_pixelmon.minecraft.list.empty": "Empty list",
-  "mcaccessibility_pixelmon.minecraft.list": "List, %s entries",
-  "mcaccessibility_pixelmon.minecraft.row": "Entry %s of %s. %s",
-  "mcaccessibility_pixelmon.minecraft.text_field": "Text field",
-  "mcaccessibility_pixelmon.minecraft.deleted": "Deleted %s",
-  "mcaccessibility_pixelmon.minecraft.space": "Space",
-  "mcaccessibility_pixelmon.minecraft.unavailable": "%s, unavailable",
-  "mcaccessibility_pixelmon.empty": "Empty",
-  "mcaccessibility_pixelmon.item.count": "Quantity %s",
-  "mcaccessibility_pixelmon.inventory.slot": "Slot %s. %s",
-  "mcaccessibility_pixelmon.inventory.carried": "On the cursor: %s",
-  "mcaccessibility_pixelmon.inventory.empty": "No slots to read",
-  "mcaccessibility_pixelmon.inventory.leave": "Left slot reading",
   "mcaccessibility_pixelmon.party.title": "Pokémon party",
   "mcaccessibility_pixelmon.party.slot": "Party slot %s. %s",
   "mcaccessibility_pixelmon.party.unavailable": "Waiting for party data",
@@ -68,5 +51,7 @@
   "mcaccessibility_pixelmon.shop.offer": "Offer %s of %s. %s. Price %s",
   "mcaccessibility_pixelmon.shop.owned": "In inventory: %s",
   "mcaccessibility_pixelmon.raid.title": "Pokémon raid",
-  "mcaccessibility_pixelmon.raid.details": "%s. Difficulty: %s stars. Players: %s"
+  "mcaccessibility_pixelmon.raid.details": "%s. Difficulty: %s stars. Players: %s",
+  "mcaccessibility_pixelmon.empty": "Empty",
+  "mcaccessibility_pixelmon.minecraft.unavailable": "%s, unavailable"
 }

@@ -5,7 +5,7 @@ Active development targets Minecraft 26.3 and 1.16.5. Community maintainers can 
 | Minecraft | Loader | Java | Status |
 |---|---|---:|---|
 | 1.16.5 | Fabric | 8 | Base Minecraft Availability mod |
-| 1.16.5 | Forge | 8 | Minecraft narration and Pixelmon support |
+| 1.16.5 | Forge | 8 | Base Minecraft Availability mod with optional Pixelmon add-on |
 | 26.3 | Fabric | 25 | Base Minecraft Availability mod |
 
 [Fabric development versions](https://fabricmc.net/develop/) · [Fabric Java requirements](https://wiki.fabricmc.net/tutorial:setup)
@@ -14,7 +14,7 @@ Active development targets Minecraft 26.3 and 1.16.5. Community maintainers can 
 
 ## Choose a development build
 
-Open a successful run on `codex/dev` and choose `minecraft-availability-26.3` or `minecraft-availability-1.16.5` for Fabric. For the Forge profile with Pixelmon, choose `minecraft-availability-pixelmon-1.16.5`. Extract the JAR into the matching profile's `mods` folder. [GitHub Actions builds](https://github.com/lostcra/minecraft_availability/actions/workflows/development-builds.yml?query=branch%3Acodex%2Fdev)
+Open a successful run on `codex/dev` and choose `minecraft-availability-26.3` or `minecraft-availability-1.16.5` for Fabric, or `minecraft-availability-forge-1.16.5` for Forge. Extract the base JAR into the matching profile's `mods` folder. [GitHub Actions builds](https://github.com/lostcra/minecraft_availability/actions/workflows/development-builds.yml?query=branch%3Acodex%2Fdev)
 
 To run a single build from the development branch, pass `26.3`, `1.16.5`, or `1.16.5-pixelmon` to GitHub CLI. The web dropdown becomes available once the workflow is on the default branch. [GitHub workflow dispatch](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#workflow_dispatch)
 
@@ -38,9 +38,11 @@ The base Fabric mod uses Java 8 in-game and Fabric Loader 0.18.4 or newer. It in
 
 Workstation-specific choice lists, full creative navigation, statistics navigation, and some GUI and text editor features from the 26.3 build are still outside the 1.16.5 feature set.
 
-Pixelmon 9.1.13 runs in a separate Forge profile. The Forge JAR in `addons/pixelmon-1.16.5` currently bundles narration of regular Minecraft menus, chat, input, and inventory with Pixelmon-specific navigation and speech. It uses Minecraft's system narrator and shares the source for directional navigation and speech text processing with the base mod. The Fabric add-on API belongs to the Fabric builds.
+The standalone Forge base in `ports/forge-1.16.5` provides Minecraft menus, chat, text entry, inventory navigation, and speech settings. In the inventory, Tab and Shift+Tab select sections. Arrow keys move within the current section. Press Ctrl+Alt+S or use the Minecraft Availability button in the accessibility options to open the base settings.
 
-The planned Forge layout has two JARs in the same profile. A base Minecraft Availability mod will provide general navigation and speech, and a separate Pixelmon add-on will use that base for Pixelmon screens. This layout requires a standalone Forge base with a client add-on interface. [Current Pixelmon build and controls (Russian)](../addons/pixelmon-1.16.5/README.md)
+The optional Pixelmon add-on in `addons/pixelmon-1.16.5` registers Pixelmon screens, item descriptions and the party inventory section with the Forge base. Install the Forge base, Pixelmon 9.1.13 and the add-on in the same profile. Open **Add-ons** in Minecraft Availability settings to download the approved Pixelmon add-on, or use the `minecraft-availability-pixelmon-1.16.5` build artifact. The installer places the JAR in that profile's `mods` folder. Restart Minecraft to load it. [Pixelmon controls (Russian)](../addons/pixelmon-1.16.5/README.md)
+
+The Add-ons tab also accepts a local JAR path or an HTTPS URL for the active loader. The 26.3 catalog is empty until an add-on is approved for that version.
 
 ## Verification for each port
 

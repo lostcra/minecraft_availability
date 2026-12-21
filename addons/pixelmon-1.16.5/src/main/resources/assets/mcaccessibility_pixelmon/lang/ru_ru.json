@@ -1,21 +1,4 @@
 {
-  "mcaccessibility_pixelmon.minecraft.speech.on": "Озвучивание игры включено",
-  "mcaccessibility_pixelmon.minecraft.speech.off": "Озвучивание игры выключено",
-  "mcaccessibility_pixelmon.minecraft.chat.on": "Озвучивание чата включено",
-  "mcaccessibility_pixelmon.minecraft.chat.off": "Озвучивание чата выключено",
-  "mcaccessibility_pixelmon.minecraft.list.empty": "Список пуст",
-  "mcaccessibility_pixelmon.minecraft.list": "Список. Элементов: %s",
-  "mcaccessibility_pixelmon.minecraft.row": "Элемент %s из %s. %s",
-  "mcaccessibility_pixelmon.minecraft.text_field": "Поле ввода",
-  "mcaccessibility_pixelmon.minecraft.deleted": "Удалено: %s",
-  "mcaccessibility_pixelmon.minecraft.space": "Пробел",
-  "mcaccessibility_pixelmon.minecraft.unavailable": "%s, недоступно",
-  "mcaccessibility_pixelmon.empty": "Пусто",
-  "mcaccessibility_pixelmon.item.count": "Количество: %s",
-  "mcaccessibility_pixelmon.inventory.slot": "Ячейка %s. %s",
-  "mcaccessibility_pixelmon.inventory.carried": "На курсоре: %s",
-  "mcaccessibility_pixelmon.inventory.empty": "Нет ячеек для чтения",
-  "mcaccessibility_pixelmon.inventory.leave": "Чтение ячеек завершено",
   "mcaccessibility_pixelmon.party.title": "Команда покемонов",
   "mcaccessibility_pixelmon.party.slot": "Место в команде %s. %s",
   "mcaccessibility_pixelmon.party.unavailable": "Ожидание данных о команде",
@@ -68,5 +51,7 @@
   "mcaccessibility_pixelmon.shop.offer": "Предложение %s из %s. %s. Цена %s",
   "mcaccessibility_pixelmon.shop.owned": "В инвентаре: %s",
   "mcaccessibility_pixelmon.raid.title": "Рейд покемонов",
-  "mcaccessibility_pixelmon.raid.details": "%s. Сложность: %s звёзд. Игроков: %s"
+  "mcaccessibility_pixelmon.raid.details": "%s. Сложность: %s звёзд. Игроков: %s",
+  "mcaccessibility_pixelmon.empty": "Пусто",
+  "mcaccessibility_pixelmon.minecraft.unavailable": "%s, недоступно"
 }

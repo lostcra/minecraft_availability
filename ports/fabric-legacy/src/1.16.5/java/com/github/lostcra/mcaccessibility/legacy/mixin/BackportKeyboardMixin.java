@@ -6,6 +6,7 @@ import com.github.lostcra.mcaccessibility.legacy.LegacyDebugNarration;
 import com.github.lostcra.mcaccessibility.legacy.LegacySettingsScreen;
 import com.github.lostcra.mcaccessibility.legacy.LegacySpeech;
 import com.github.lostcra.mcaccessibility.legacy.LegacyRecipeNavigation;
+import com.github.lostcra.mcaccessibility.legacy.LegacyOptionsNavigation;
 import net.minecraft.client.KeyboardHandler;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.advancements.AdvancementsScreen;
@@ -37,7 +38,10 @@ class BackportKeyboardMixin {
         boolean control = key == GLFW.GLFW_KEY_LEFT_CONTROL || key == GLFW.GLFW_KEY_RIGHT_CONTROL;
         if (control || (LegacySpeech.isEnabled() && AccessibilityConfig.get().isInterruptOnKeyPress())) LegacySpeech.stop();
         int shortcut = GLFW.GLFW_MOD_CONTROL | GLFW.GLFW_MOD_ALT;
-        if ((modifiers & shortcut) != shortcut) return;
+        if ((modifiers & shortcut) != shortcut) {
+            if (LegacyOptionsNavigation.key(minecraft.screen, key, scanCode, modifiers)) ci.cancel();
+            return;
+        }
         if (key == GLFW.GLFW_KEY_S) {
             minecraft.setScreen(new LegacySettingsScreen(minecraft.screen));
             ci.cancel();

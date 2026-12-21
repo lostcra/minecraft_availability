@@ -32,6 +32,7 @@ public final class LegacyAccessibility implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
+        AccessibilityConfig.setConfigDirectory(FabricLoader.getInstance().getConfigDir().toFile());
         AccessibilityConfig.load();
         LegacySpeech.reloadCustom();
         for (EntrypointContainer<AccessibilityAddon> entry : FabricLoader.getInstance()

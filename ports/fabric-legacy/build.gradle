@@ -29,6 +29,8 @@ sourceSets.main.java {
     include 'com/github/lostcra/mcaccessibility/navigation/SlotNavigation.java'
     include 'com/github/lostcra/mcaccessibility/tts/SpeechTextProcessor.java'
     include 'com/github/lostcra/mcaccessibility/api/**'
+    include 'com/github/lostcra/mcaccessibility/addons/AddonInstaller.java'
+    include 'com/github/lostcra/mcaccessibility/navigation/InventorySections.java'
     include 'com/github/lostcra/mcaccessibility/config/AccessibilityConfig.java'
     include 'com/github/lostcra/mcaccessibility/config/CustomSynthesizerConfig.java'
     include 'com/github/lostcra/mcaccessibility/config/SynthesizerFinder.java'

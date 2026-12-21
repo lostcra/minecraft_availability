@@ -1,0 +1,41 @@
+plugins {
+    id 'net.minecraftforge.gradle' version '6.0.42'
+}
+
+def root = file('../..')
+def props = new Properties()
+file("${root}/gradle.properties").withInputStream { props.load(it) }
+version = props.getProperty('mod_version')
+group = props.getProperty('maven_group')
+base.archivesName = 'minecraft_availability-forge-1.16.5'
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(8)
+minecraft.mappings channel: 'official', version: '1.16.5'
+dependencies { minecraft 'net.minecraftforge:forge:1.16.5-36.2.42' }
+
+sourceSets.main.java {
+    srcDirs 'src/main/java', "${root}/src/main/java"
+    include 'com/github/lostcra/mcaccessibility/forge/**'
+    include 'com/github/lostcra/mcaccessibility/addons/AddonInstaller.java'
+    include 'com/github/lostcra/mcaccessibility/navigation/SlotNavigation.java'
+    include 'com/github/lostcra/mcaccessibility/navigation/InventorySections.java'
+    include 'com/github/lostcra/mcaccessibility/tts/SpeechTextProcessor.java'
+    include 'com/github/lostcra/mcaccessibility/tts/SpeechBackend.java'
+    include 'com/github/lostcra/mcaccessibility/tts/WindowsSapiBackend.java'
+    include 'com/github/lostcra/mcaccessibility/tts/CustomCommandBackend.java'
+    include 'com/github/lostcra/mcaccessibility/config/AccessibilityConfig.java'
+    include 'com/github/lostcra/mcaccessibility/config/CustomSynthesizerConfig.java'
+    include 'com/github/lostcra/mcaccessibility/config/SynthesizerFinder.java'
+}
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+processResources {
+    inputs.property 'version', version
+    filesMatching('META-INF/mods.toml') { expand(version: version) }
+    from("${root}/src/main/resources") {
+        include 'assets/mcaccessibility/lang/en_us.json', 'assets/mcaccessibility/lang/ru_ru.json'
+    }
+}
+jar {
+    from("${root}/LICENSE")
+    finalizedBy 'reobfJar'
+}

@@ -4,7 +4,7 @@
 
 The 26.3 and 1.16.5 development JARs are available as separate GitHub Actions artifacts. The feature description below refers to 26.3. [Choose a build](https://github.com/lostcra/minecraft_availability/actions/workflows/development-builds.yml?query=branch%3Acodex%2Fdev)
 
-The separate Forge profile for Pixelmon 1.16.5 currently bundles basic Minecraft narration and Pixelmon support in one JAR. [How 1.16.5 is organized](docs/minecraft-compatibility.md#minecraft-1165) · [Pixelmon installation and controls (Russian)](addons/pixelmon-1.16.5/README.md)
+Minecraft 1.16.5 has a standalone Forge base mod. Pixelmon support installs alongside it as a separate add-on. [How 1.16.5 is organized](docs/minecraft-compatibility.md#minecraft-1165) · [Pixelmon installation and controls (Russian)](addons/pixelmon-1.16.5/README.md)
 
 It transforms Minecraft into a fully narrated and intuitive gaming environment supporting built-in and external speech synthesizers, character-by-character text field navigation, audio cues, and seamless keyboard controls.
 

@@ -24,6 +24,13 @@ ordering="NONE"
 side="CLIENT"
 
 [[dependencies.mcaccessibility_pixelmon]]
+modId="mcaccessibility"
+mandatory=true
+versionRange="[1.2.0-dev.1,2.0)"
+ordering="AFTER"
+side="CLIENT"
+
+[[dependencies.mcaccessibility_pixelmon]]
 modId="pixelmon"
 mandatory=true
 # The 9.1.13 file declares 9.1.12 in its own mods.toml.

@@ -2,7 +2,7 @@ plugins {
     id 'net.minecraftforge.gradle' version '6.0.42'
 }
 
-version = '1.0.0-dev.4'
+version = '1.0.0-dev.5'
 group = 'com.github.lostcra.mcaccessibility'
 base.archivesName = 'minecraft_availability-pixelmon-1.16.5'
 
@@ -24,13 +24,12 @@ repositories {
 dependencies {
     minecraft 'net.minecraftforge:forge:1.16.5-36.2.42'
     compileOnly fg.deobf('curse.maven:pixelmon-389487:5954546')
+    compileOnly project(':forge-base')
 }
 
 sourceSets.main.java {
     srcDirs 'src/main/java', '../../src/main/java'
     include 'com/github/lostcra/mcaccessibility/pixelmon/**'
-    include 'com/github/lostcra/mcaccessibility/navigation/SlotNavigation.java'
-    include 'com/github/lostcra/mcaccessibility/tts/SpeechTextProcessor.java'
 }
 
 tasks.withType(JavaCompile).configureEach {

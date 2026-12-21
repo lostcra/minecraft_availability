@@ -2,6 +2,7 @@ package com.github.lostcra.mcaccessibility.navigation;
 
 import com.github.lostcra.mcaccessibility.legacy.mixin.AnvilNameAccessor;
 import com.github.lostcra.mcaccessibility.legacy.mixin.SlotAccessor;
+import com.github.lostcra.mcaccessibility.legacy.LegacyRecipeNavigation;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
@@ -13,6 +14,7 @@ import java.util.function.Function;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.AnvilScreen;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.ClickType;
@@ -86,6 +88,19 @@ public final class LegacyInventoryNavigator {
     }
 
     private void cycle(int direction) {
+        if (screen instanceof InventoryScreen) {
+            List<List<Slot>> groups = groups();
+            int next = group + direction;
+            if (next < 0 || next >= groups.size()) {
+                if (LegacyRecipeNavigation.enter(screen, direction > 0)) {
+                    group = direction > 0 ? 0 : groups.size() - 1;
+                    return;
+                }
+                next = Math.floorMod(next, groups.size());
+            }
+            selectGroup(groups, next);
+            return;
+        }
         EditBox name = screen instanceof AnvilScreen ? ((AnvilNameAccessor) screen).mcaccess$getName() : null;
         boolean editing = name != null && name.isFocused();
         if (editing) {
@@ -135,14 +150,23 @@ public final class LegacyInventoryNavigator {
         group = target;
         List<Slot> slots = groups.get(group);
         if (!slots.contains(selections[group])) selections[group] = slots.get(0);
+        if (screen instanceof InventoryScreen) {
+            String[] sections = {"items", "crafting", "equipment"};
+            announce(selections[group], I18n.get("mcaccessibility.forge.inventory.section." + sections[group]) + ". ");
+            return;
+        }
         announce(selections[group]);
     }
 
     public void announce(Slot slot) {
+        announce(slot, "");
+    }
+
+    private void announce(Slot slot, String prefix) {
         if (slot == null) return;
         int index = ((SlotAccessor) slot).mcaccess$getContainerSlot();
         String label;
-        switch (group) {
+        switch (screen instanceof InventoryScreen ? 0 : group) {
             case 1:
                 label = I18n.get("mcaccessibility.inventory.grid_slot", index / 9, index % 9 + 1);
                 break;
@@ -158,7 +182,7 @@ public final class LegacyInventoryNavigator {
         if (slot.hasItem() && slot.getItem().getCount() > 1) {
             contents += ", " + I18n.get("mcaccessibility.inventory.count", slot.getItem().getCount());
         }
-        speak.accept(label + ". " + contents + slotDetails.apply(slot));
+        speak.accept(prefix + label + ". " + contents + slotDetails.apply(slot));
     }
 
     private List<List<Slot>> groups() {
@@ -167,7 +191,14 @@ public final class LegacyInventoryNavigator {
         List<Slot> hotbar = new ArrayList<>();
         for (Slot slot : screen.getMenu().slots) {
             if (!slot.isActive() || slot.x < 0 || slot.y < 0) continue;
-            if (!(slot.container instanceof Inventory)) {
+            if (screen instanceof InventoryScreen) {
+                switch (InventorySections.playerSlot(slot.index)) {
+                    case ITEMS: container.add(slot); break;
+                    case CRAFTING: inventory.add(slot); break;
+                    case EQUIPMENT: hotbar.add(slot); break;
+                    default: break;
+                }
+            } else if (!(slot.container instanceof Inventory)) {
                 container.add(slot);
             } else if (Inventory.isHotbarSlot(((SlotAccessor) slot).mcaccess$getContainerSlot())) {
                 hotbar.add(slot);

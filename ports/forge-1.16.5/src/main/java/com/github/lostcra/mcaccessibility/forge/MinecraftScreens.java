@@ -1,4 +1,4 @@
-package com.github.lostcra.mcaccessibility.pixelmon;
+package com.github.lostcra.mcaccessibility.forge;
 
 import com.github.lostcra.mcaccessibility.navigation.SlotNavigation;
 import com.mojang.blaze3d.matrix.MatrixStack;
@@ -25,6 +25,7 @@ import net.minecraft.client.gui.widget.TextFieldWidget;
 import net.minecraft.client.gui.widget.Widget;
 import net.minecraft.client.gui.widget.list.AbstractList;
 import net.minecraft.client.gui.widget.list.KeyBindingList;
+import net.minecraft.client.gui.widget.list.OptionsRowList;
 import net.minecraft.client.resources.Language;
 import net.minecraft.util.text.ITextComponent;
 import net.minecraft.world.storage.WorldSummary;
@@ -39,9 +40,11 @@ final class MinecraftScreens {
     private TextFieldWidget editing;
     private String value;
     private int cursor;
+    private int mouseX, mouseY;
+    private Widget hovered;
 
     static boolean supports(Screen screen) {
-        return screen != null && !NativeScreens.supports(screen) && !(screen instanceof PartyScreen);
+        return screen != null && !ForgeAccessibility.handles(screen);
     }
 
     void update(Screen current) {
@@ -51,26 +54,29 @@ final class MinecraftScreens {
             keyboardFocus = null;
             label = null;
             editing = null;
-            if (supports(current)) PixelmonText.say(PixelmonText.sentences(screenText(current)), true);
+            hovered = null;
+            if (supports(current) && ForgeSpeech.config().isScreenNarrationEnabled()) {
+                ForgeSpeech.say(ForgeSpeech.sentences(screenText(current)), true);
+            }
         }
-        if (supports(current) && PixelmonText.enabled()) observe(current);
+        if (supports(current) && ForgeSpeech.enabled() && ForgeSpeech.config().isScreenNarrationEnabled()) observe(current);
     }
 
     boolean key(Screen current, int key, int scanCode, int modifiers) {
-        if (!PixelmonText.enabled() || !supports(current)) return false;
+        if (!ForgeSpeech.enabled() || !ForgeSpeech.config().isScreenNarrationEnabled() || !supports(current)) return false;
         if (current != screen) update(current);
         int command = GLFW.GLFW_MOD_CONTROL | GLFW.GLFW_MOD_ALT;
         if ((modifiers & command) == command && key == GLFW.GLFW_KEY_R) {
             Set<String> lines = screenText(current);
-            for (IGuiEventListener control : current.children()) {
+            for (IGuiEventListener control : allControls(current)) {
                 if (control instanceof Widget && !((Widget) control).visible) continue;
                 String text = describe(current, control);
                 if (!text.isEmpty() && control instanceof Widget && !((Widget) control).active) {
-                    text = PixelmonText.tr("minecraft.unavailable", text);
+                    text = ForgeSpeech.tr("minecraft.unavailable", text);
                 }
-                PixelmonText.add(lines, text);
+                ForgeSpeech.add(lines, text);
             }
-            PixelmonText.say(PixelmonText.sentences(lines), true);
+            ForgeSpeech.say(ForgeSpeech.sentences(lines), true);
             return true;
         }
         // Chat handles completion, history and cursor movement itself.
@@ -121,12 +127,26 @@ final class MinecraftScreens {
         return true;
     }
 
-    void draw(Screen current, MatrixStack pose) {
-        if (current == screen && PixelmonText.enabled() && keyboardFocus == current.getFocused()
+    void draw(Screen current, MatrixStack pose, int x, int y) {
+        if (!ForgeSpeech.config().isScreenNarrationEnabled()) return;
+        if (current == screen && ForgeSpeech.enabled() && keyboardFocus == current.getFocused()
                 && keyboardFocus instanceof Widget && ((Widget) keyboardFocus).visible) {
             Widget widget = (Widget) keyboardFocus;
-            NativeScreens.outline(pose, widget.x, widget.y, widget.getWidth(), widget.getHeight());
+            ForgeUi.outline(pose, widget.x, widget.y, widget.getWidth(), widget.getHeight());
         }
+        if (current != screen || !supports(current) || (x == mouseX && y == mouseY)) return;
+        mouseX = x;
+        mouseY = y;
+        Widget next = null;
+        for (IGuiEventListener child : current.children()) {
+            if (child instanceof OptionsRowList) {
+                next = ((OptionsRowList) child).getMouseOver(x, y).orElse(next);
+            } else if (child instanceof Widget && ((Widget) child).visible && child.isMouseOver(x, y)) {
+                next = (Widget) child;
+            }
+        }
+        if (next != null && next != hovered && next != keyboardFocus) ForgeSpeech.say(describe(current, next), true);
+        hovered = next;
     }
 
     private void focus(Screen current, IGuiEventListener control) {
@@ -134,6 +154,19 @@ final class MinecraftScreens {
         if (previous != control) {
             if (previous instanceof TextFieldWidget) ((TextFieldWidget) previous).setFocus(false);
             current.setFocused(control);
+            for (IGuiEventListener child : current.children()) {
+                if (!(child instanceof OptionsRowList)) continue;
+                OptionsRowList list = (OptionsRowList) child;
+                for (int i = 0; i < list.children().size(); i++) {
+                    if (list.children().get(i).children().contains(control)) {
+                        Widget widget = (Widget) control;
+                        if (widget.y < list.getTop() || widget.y + widget.getHeight() > list.getBottom()) {
+                            list.setScrollAmount(i * 25 - (list.getBottom() - list.getTop()) / 2.0);
+                        }
+                        break;
+                    }
+                }
+            }
             if (control instanceof TextFieldWidget) ((TextFieldWidget) control).setFocus(true);
             if (control instanceof AbstractList && ((AbstractList<?>) control).getSelected() == null) {
                 control.keyPressed(GLFW.GLFW_KEY_DOWN, 0, 0);
@@ -161,7 +194,7 @@ final class MinecraftScreens {
         }
         String text = describe(current, focused);
         if (announced != focused || !text.equals(label)) {
-            PixelmonText.say(text, true);
+            ForgeSpeech.say(text, true);
             announced = focused;
             label = text;
         }
@@ -171,7 +204,7 @@ final class MinecraftScreens {
         String text = input.getValue();
         int position = input.getCursorPosition();
         if (editing != input) {
-            PixelmonText.say(PixelmonText.sentences(Arrays.asList(describe(current, input), text)), true);
+            ForgeSpeech.say(ForgeSpeech.sentences(Arrays.asList(describe(current, input), text)), true);
         } else if (!text.equals(value)) {
             int from = 0;
             while (from < text.length() && from < value.length() && text.charAt(from) == value.charAt(from)) from++;
@@ -181,12 +214,12 @@ final class MinecraftScreens {
                 to--;
                 oldTo--;
             }
-            PixelmonText.say(to > from ? spokenText(text.substring(from, to))
-                    : PixelmonText.tr("minecraft.deleted", spokenText(value.substring(from, oldTo))), true);
+            ForgeSpeech.say(to > from ? spokenText(text.substring(from, to))
+                    : ForgeSpeech.tr("minecraft.deleted", spokenText(value.substring(from, oldTo))), true);
         } else if (position != cursor) {
             int start = Math.min(position, cursor);
             int end = Math.max(position, cursor);
-            PixelmonText.say(spokenText(text.substring(start, end)), true);
+            ForgeSpeech.say(spokenText(text.substring(start, end)), true);
         }
         editing = input;
         value = text;
@@ -196,14 +229,26 @@ final class MinecraftScreens {
     }
 
     private static String spokenText(String text) {
-        return " ".equals(text) ? PixelmonText.tr("minecraft.space") : text;
+        return " ".equals(text) ? ForgeSpeech.tr("minecraft.space") : text;
     }
 
     private static List<IGuiEventListener> controls(Screen current) {
         List<IGuiEventListener> controls = new ArrayList<>();
-        for (IGuiEventListener child : current.children()) {
+        for (IGuiEventListener child : allControls(current)) {
             if (child instanceof AbstractList || child instanceof Widget && ((Widget) child).visible
                     && ((Widget) child).active && !describe(current, child).isEmpty()) controls.add(child);
+        }
+        return controls;
+    }
+
+    private static List<IGuiEventListener> allControls(Screen current) {
+        List<IGuiEventListener> controls = new ArrayList<>();
+        for (IGuiEventListener child : current.children()) {
+            if (child instanceof OptionsRowList) {
+                for (OptionsRowList.Row row : ((OptionsRowList) child).children()) controls.addAll(row.children());
+            } else {
+                controls.add(child);
+            }
         }
         return controls;
     }
@@ -211,17 +256,17 @@ final class MinecraftScreens {
     private static String describe(Screen current, IGuiEventListener control) {
         if (control instanceof AbstractList) {
             AbstractList<?> list = (AbstractList<?>) control;
-            if (list.children().isEmpty()) return PixelmonText.tr("minecraft.list.empty");
+            if (list.children().isEmpty()) return ForgeSpeech.tr("minecraft.list.empty");
             Object selected = list.getSelected();
-            if (selected == null) return PixelmonText.tr("minecraft.list", list.children().size());
+            if (selected == null) return ForgeSpeech.tr("minecraft.list", list.children().size());
             String name = rowName(selected);
-            return PixelmonText.tr("minecraft.row", list.children().indexOf(selected) + 1, list.children().size(), name).trim();
+            return ForgeSpeech.tr("minecraft.row", list.children().indexOf(selected) + 1, list.children().size(), name).trim();
         }
         if (!(control instanceof Widget)) return "";
         Widget widget = (Widget) control;
         String text = widget.getMessage().getString().trim();
         if (!text.isEmpty()) return text;
-        if (widget instanceof TextFieldWidget) return PixelmonText.tr("minecraft.text_field");
+        if (widget instanceof TextFieldWidget) return ForgeSpeech.tr("minecraft.text_field");
         if (current instanceof MainMenuScreen && widget.getWidth() == 20 && widget.getHeight() == 20) {
             return net.minecraft.client.resources.I18n.get(widget.x < current.width / 2
                     ? "options.language" : "options.accessibility");
@@ -248,7 +293,7 @@ final class MinecraftScreens {
 
     private static Set<String> screenText(Screen current) {
         Set<String> lines = new LinkedHashSet<>();
-        PixelmonText.add(lines, current.getTitle().getString());
+        ForgeSpeech.add(lines, current.getTitle().getString());
         if (current instanceof ConfirmScreen) {
             addDialogText(lines, current, ConfirmScreen.class);
         } else if (current instanceof ConfirmBackupScreen) {
@@ -264,7 +309,7 @@ final class MinecraftScreens {
     private static void addDialogText(Set<String> lines, Screen screen, Class<?> type) {
         // The text field precedes the button labels in ConfirmScreen and is the only one on the other dialogs.
         ITextComponent description = field(screen, type, ITextComponent.class);
-        if (description != null) PixelmonText.add(lines, description.getString());
+        if (description != null) ForgeSpeech.add(lines, description.getString());
     }
 
     // Field types remain the same between the development and production mappings.

@@ -27,6 +27,7 @@ public class MinecraftAvailabilityMod implements ClientModInitializer {
         LOGGER.info("Initializing Minecraft Availability Mod...");
 
         // Load configuration
+        AccessibilityConfig.setConfigDirectory(net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir().toFile());
         AccessibilityConfig.load();
 
         // Initialize Speech Engine

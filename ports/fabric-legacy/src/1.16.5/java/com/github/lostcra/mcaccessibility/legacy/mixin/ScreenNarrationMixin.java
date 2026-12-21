@@ -9,8 +9,11 @@ import com.github.lostcra.mcaccessibility.legacy.LegacySettingsScreen;
 import com.github.lostcra.mcaccessibility.legacy.LegacySpeech;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.AccessibilityOptionsScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.TextComponent;
+import net.minecraft.network.chat.TranslatableComponent;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
@@ -24,6 +27,13 @@ abstract class ScreenNarrationMixin implements LegacyScreenLabels {
     @Inject(method = "init(Lnet/minecraft/client/Minecraft;II)V", at = @At("RETURN"))
     private void addRegisteredLabels(Minecraft client, int width, int height, CallbackInfo ci) {
         LegacyAccessibility.addRegisteredLabels((Screen) (Object) this);
+        if ((Object) this instanceof AccessibilityOptionsScreen) {
+            Screen parent = (Screen) (Object) this;
+            int buttonWidth = Math.min(150, width / 2 - 8);
+            addButton(new Button(width / 2 - buttonWidth - 4, 5, buttonWidth, 20,
+                    new TranslatableComponent("mcaccessibility.settings.title"),
+                    button -> client.setScreen(new LegacySettingsScreen(parent))));
+        }
     }
 
     @Inject(method = "sendMessage(Ljava/lang/String;Z)V", at = @At("HEAD"), cancellable = true)

@@ -102,6 +102,11 @@ jobs:
             "-Porg.gradle.java.installations.paths=$JAVA_HOME_8_X64" build --stacktrace
       - uses: actions/upload-artifact@v7.0.2
         with:
+          name: minecraft-availability-forge-1.16.5
+          path: ports/forge-1.16.5/build/libs/minecraft_availability-forge-1.16.5-*-dev.*.jar
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7.0.2
+        with:
           name: minecraft-availability-pixelmon-1.16.5
           path: addons/pixelmon-1.16.5/build/libs/minecraft_availability-pixelmon-1.16.5-*-dev.*.jar
           if-no-files-found: error

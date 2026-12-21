@@ -1,12 +1,15 @@
-package com.github.lostcra.mcaccessibility.pixelmon;
+package com.github.lostcra.mcaccessibility.forge;
 
-import com.pixelmonmod.pixelmon.entities.pixelmon.PixelmonEntity;
+
 import java.util.LinkedHashSet;
 import java.util.Set;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.AccessibilityScreen;
+import net.minecraft.client.gui.widget.button.Button;
+import net.minecraft.util.text.TranslationTextComponent;
 import net.minecraft.client.settings.NarratorStatus;
 import net.minecraft.item.ItemStack;
-import net.minecraft.util.math.EntityRayTraceResult;
+
 import net.minecraft.util.text.ChatType;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.GuiScreenEvent;
@@ -19,16 +22,14 @@ import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.fml.common.Mod;
 import org.lwjgl.glfw.GLFW;
 
-@Mod.EventBusSubscriber(modid = PixelmonAccess.ID, value = Dist.CLIENT)
+@Mod.EventBusSubscriber(modid = ForgeAccessibility.ID, value = Dist.CLIENT)
 public final class ClientEvents {
-    private static final NativeScreens SCREENS = new NativeScreens();
     private static final InventoryNavigation INVENTORY = new InventoryNavigation();
     private static final MinecraftScreens MINECRAFT_SCREENS = new MinecraftScreens();
     private static ItemStack held = ItemStack.EMPTY;
     private static int hotbar = -1;
     private static String tooltip;
     private static long tooltipSeen;
-    private static boolean chat = true;
 
     private ClientEvents() {}
 
@@ -46,8 +47,8 @@ public final class ClientEvents {
         int key = event.getKeyCode();
         int modifiers = event.getModifiers();
         if (shortcut(client, key, modifiers)
+                || ForgeAccessibility.screenKey(event.getGui(), key, modifiers)
                 || INVENTORY.key(event.getGui(), key, modifiers)
-                || SCREENS.key(event.getGui(), key, modifiers)
                 || MINECRAFT_SCREENS.key(event.getGui(), key, event.getScanCode(), modifiers)) {
             event.setCanceled(true);
         }
@@ -57,18 +58,19 @@ public final class ClientEvents {
     public static void tick(TickEvent.ClientTickEvent event) {
         if (event.phase != TickEvent.Phase.END) return;
         Minecraft client = Minecraft.getInstance();
-        SCREENS.update(client.screen);
+        ForgeAccessibility.update(client.screen);
         MINECRAFT_SCREENS.update(client.screen);
         INVENTORY.update(client.screen);
-        if (client.player == null || client.screen != null || !PixelmonText.enabled()) {
+        if (client.player == null || client.screen != null || !ForgeSpeech.enabled()) {
             held = ItemStack.EMPTY;
             hotbar = -1;
             return;
         }
         ItemStack current = client.player.getMainHandItem();
         int selection = client.player.inventory.selected;
-        if (hotbar >= 0 && (hotbar != selection || !ItemStack.matches(current, held))) {
-            PixelmonText.say(PixelmonText.item(current), true);
+        if (ForgeSpeech.config().isHeldItemNarrationEnabled() && hotbar >= 0
+                && (hotbar != selection || !ItemStack.matches(current, held))) {
+            ForgeSpeech.say(ForgeSpeech.item(current), true);
         }
         if (!ItemStack.matches(current, held)) held = current.copy();
         hotbar = selection;
@@ -76,65 +78,67 @@ public final class ClientEvents {
 
     @SubscribeEvent
     public static void tooltip(RenderTooltipEvent.PostText event) {
-        if (!PixelmonText.enabled() || INVENTORY.focused(Minecraft.getInstance().screen) || event.getStack().isEmpty()) return;
+        if (!ForgeSpeech.enabled() || !ForgeSpeech.config().isDetailedTooltips()
+                || INVENTORY.focused(Minecraft.getInstance().screen) || event.getStack().isEmpty()) return;
         Set<String> lines = new LinkedHashSet<>();
-        event.getLines().forEach(line -> PixelmonText.add(lines, line.getString()));
-        PixelmonText.expandItemDescription(event.getStack(), lines);
-        String text = lines.isEmpty() ? PixelmonText.item(event.getStack()) : PixelmonText.sentences(lines);
+        event.getLines().forEach(line -> ForgeSpeech.add(lines, line.getString()));
+        ForgeAccessibility.appendItemText(event.getStack(), lines);
+        String text = lines.isEmpty() ? ForgeSpeech.item(event.getStack()) : ForgeSpeech.sentences(lines);
         long now = System.nanoTime();
-        if (!text.equals(tooltip) || now - tooltipSeen > 500_000_000L) PixelmonText.say(text, true);
+        if (!text.equals(tooltip) || now - tooltipSeen > 500_000_000L) ForgeSpeech.say(text, true);
         tooltip = text;
         tooltipSeen = now;
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void chat(ClientChatReceivedEvent event) {
-        if (!chat) return;
+        if (!ForgeSpeech.config().isChatNarrationEnabled()) return;
         NarratorStatus vanilla = Minecraft.getInstance().options.narratorStatus;
         ChatType type = event.getType();
         if (type != ChatType.GAME_INFO && (vanilla == NarratorStatus.ALL
                 || vanilla == NarratorStatus.CHAT && type == ChatType.CHAT
                 || vanilla == NarratorStatus.SYSTEM && type == ChatType.SYSTEM)) return;
-        PixelmonText.say(event.getMessage().getString(), type == ChatType.GAME_INFO);
+        ForgeSpeech.say(event.getMessage().getString(), type == ChatType.GAME_INFO);
     }
 
     @SubscribeEvent
     public static void draw(GuiScreenEvent.DrawScreenEvent.Post event) {
-        SCREENS.draw(event.getGui(), event.getMatrixStack());
-        MINECRAFT_SCREENS.draw(event.getGui(), event.getMatrixStack());
+        ForgeAccessibility.draw(event.getGui(), event.getMatrixStack());
+        MINECRAFT_SCREENS.draw(event.getGui(), event.getMatrixStack(), event.getMouseX(), event.getMouseY());
         INVENTORY.draw(event.getGui(), event.getMatrixStack());
     }
 
+    @SubscribeEvent
+    public static void settings(GuiScreenEvent.InitGuiEvent.Post event) {
+        if (!(event.getGui() instanceof AccessibilityScreen)) return;
+        net.minecraft.client.gui.screen.Screen parent = event.getGui();
+        int width = Math.min(150, parent.width / 2 - 8);
+        event.addWidget(new Button(parent.width / 2 - width - 4, 5, width, 20,
+                new TranslationTextComponent("mcaccessibility.settings.title"),
+                button -> Minecraft.getInstance().setScreen(new ForgeSettingsScreen(parent))));
+    }
+
     private static boolean shortcut(Minecraft client, int key, int modifiers) {
-        if (key == GLFW.GLFW_KEY_LEFT_CONTROL || key == GLFW.GLFW_KEY_RIGHT_CONTROL) PixelmonText.stop();
+        if (key == GLFW.GLFW_KEY_LEFT_CONTROL || key == GLFW.GLFW_KEY_RIGHT_CONTROL
+                || ForgeSpeech.config().isInterruptOnKeyPress()) ForgeSpeech.stop();
         int chord = GLFW.GLFW_MOD_CONTROL | GLFW.GLFW_MOD_ALT;
         if ((modifiers & chord) != chord) return false;
+        if (key == GLFW.GLFW_KEY_S) {
+            client.setScreen(new ForgeSettingsScreen(client.screen));
+            return true;
+        }
         if (key == GLFW.GLFW_KEY_A) {
-            PixelmonText.toggle();
+            ForgeSpeech.toggle();
             return true;
         }
-        if (!PixelmonText.enabled()) return false;
+        if (!ForgeSpeech.enabled()) return false;
         if (key == GLFW.GLFW_KEY_C) {
-            chat = !chat;
-            PixelmonText.say(PixelmonText.tr(chat ? "minecraft.chat.on" : "minecraft.chat.off"), true);
+            ForgeSpeech.toggleChat();
             return true;
         }
-        if (key == GLFW.GLFW_KEY_P && client.player != null && client.screen == null) {
-            client.setScreen(new PartyScreen());
-            return true;
-        }
+        if (ForgeAccessibility.shortcut(client, key)) return true;
         if (key == GLFW.GLFW_KEY_R && client.screen == null && client.player != null) {
-            if (client.hitResult instanceof EntityRayTraceResult
-                    && ((EntityRayTraceResult) client.hitResult).getEntity() instanceof PixelmonEntity) {
-                PixelmonEntity entity = (PixelmonEntity) ((EntityRayTraceResult) client.hitResult).getEntity();
-                String summary = PixelmonText.pokemon(entity.getPokemon(), false);
-                if (entity.getBossTier() != null && entity.getBossTier().isBoss()) {
-                    summary = PixelmonText.tr("pokemon.boss", summary, entity.getBossTier().getName());
-                }
-                PixelmonText.say(summary, true);
-            } else {
-                PixelmonText.say(PixelmonText.item(client.player.getMainHandItem()), true);
-            }
+            ForgeSpeech.say(ForgeSpeech.item(client.player.getMainHandItem()), true);
             return true;
         }
         return false;
