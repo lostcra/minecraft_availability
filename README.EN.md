@@ -6,6 +6,12 @@ The 26.3 and 1.16.5 development JARs are available as separate GitHub Actions ar
 
 Minecraft 1.16.5 has a standalone Forge base mod. Pixelmon support installs alongside it as a separate add-on. [How 1.16.5 is organized](docs/minecraft-compatibility.md#minecraft-1165) · [Pixelmon installation and controls (Russian)](addons/pixelmon-1.16.5/README.md)
 
+The **Just Enough Items (JEI)** accessibility add-on supports Forge 1.16.5 and Fabric 26.3. Install JEI in the same profile as Minecraft Availability. Open **Add-ons** in Minecraft Availability settings, select **Download JEI accessibility add-on**, and restart Minecraft.
+
+- In the inventory, use `Tab` and `Shift+Tab` to reach JEI Items or JEI Bookmarks. Press `F` to search, `Enter` to apply the query, or `Escape` to cancel. An empty query clears the filter.
+- Use the arrow keys to select items, `Page Up` and `Page Down` to change pages, and `Enter` to open a recipe. The keys configured in JEI for recipes, uses, and bookmarks work on the selected item.
+- In the recipe screen, `Tab` and `Shift+Tab` or the left and right arrows change categories. `Page Up` and `Page Down` change pages. Up and down select a recipe. Hold `Shift` with up or down to select an ingredient, then use JEI's recipe or uses key. `Backspace` goes back. `R` repeats the page when no ingredient is selected.
+
 It transforms Minecraft into a fully narrated and intuitive gaming environment supporting built-in and external speech synthesizers, character-by-character text field navigation, audio cues, and seamless keyboard controls.
 
 ---

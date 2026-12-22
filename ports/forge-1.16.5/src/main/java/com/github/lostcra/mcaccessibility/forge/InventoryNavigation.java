@@ -96,6 +96,7 @@ final class InventoryNavigation {
         if (section.id.equals(sectionId) && modifiers == 0) {
             if (control.key.test(key)) return true;
             if (section.sectionKey.test(key)) {
+                if (Minecraft.getInstance().screen != inventory) return true;
                 for (Section available : sections()) {
                     if (available.id.equals(sectionId)) {
                         select(available, selected(available), true, false);
@@ -135,7 +136,7 @@ final class InventoryNavigation {
     void draw(Screen screen, MatrixStack matrices) {
         if (!ForgeSpeech.enabled() || !focused(screen)) return;
         Rectangle box = highlighted.bounds;
-        ForgeUi.outline(matrices, box.x, box.y, box.width, box.height);
+        if (!box.isEmpty()) ForgeUi.outline(matrices, box.x, box.y, box.width, box.height);
     }
 
     private Control selected(Section section) {

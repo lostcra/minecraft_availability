@@ -16,6 +16,7 @@ final class ForgeAddonsScreen extends Screen {
     private final Screen parent;
     private TextFieldWidget source;
     private Button pixelmon;
+    private Button jei;
     private Button install;
     private boolean busy;
     private ITextComponent status = text("addons.forge_note");
@@ -30,38 +31,40 @@ final class ForgeAddonsScreen extends Screen {
     protected void init() {
         int width = Math.min(310, this.width - 16);
         int left = (this.width - width) / 2;
-        pixelmon = addButton(new Button(left, 34, width, 20, text("addons.pixelmon"), button -> install(AddonInstaller.PIXELMON_URL)));
-        source = new TextFieldWidget(font, left, 62, width, 20, text("addons.source"));
+        pixelmon = addButton(new Button(left, 34, width, 20, text("addons.pixelmon"), button -> install(AddonInstaller.PIXELMON_URL, false)));
+        jei = addButton(new Button(left, 58, width, 20, text("addons.jei"), button -> install("", true)));
+        source = new TextFieldWidget(font, left, 82, width, 20, text("addons.source"));
         source.setMaxLength(2048);
         source.setValue(sourceValue);
         source.setResponder(value -> sourceValue = value);
         children.add(source);
-        install = addButton(new Button(left, 90, width, 20, text("addons.install"), button -> install(sourceValue)));
+        install = addButton(new Button(left, 106, width, 20, text("addons.install"), button -> install(sourceValue, false)));
         addButton(new Button(left, height - 27, width, 20, new TranslationTextComponent("gui.done"), button -> onClose()));
-        pixelmon.active = !busy;
+        pixelmon.active = jei.active = !busy;
         install.active = !busy;
     }
 
-    private void install(String value) {
+    private void install(String value, boolean downloadJei) {
         if (busy) return;
-        if (value.trim().isEmpty()) {
+        if (!downloadJei && value.trim().isEmpty()) {
             status(text("addons.source"));
             return;
         }
         busy = true;
-        pixelmon.active = false;
+        pixelmon.active = jei.active = false;
         install.active = false;
         status(text("addons.installing"));
         Path game = minecraft.gameDirectory.toPath();
         CompletableFuture.supplyAsync(() -> {
             try {
-                return AddonInstaller.install(game, AddonInstaller.Loader.FORGE, value);
+                return downloadJei ? AddonInstaller.installJei(game, AddonInstaller.Loader.FORGE)
+                        : AddonInstaller.install(game, AddonInstaller.Loader.FORGE, value);
             } catch (IOException | RuntimeException error) {
                 throw new CompletionException(error);
             }
         }).whenComplete((file, error) -> minecraft.execute(() -> {
             busy = false;
-            pixelmon.active = true;
+            pixelmon.active = jei.active = true;
             install.active = true;
             status(error == null ? text("addons.installed", file) : text("addons.failed", error.getCause().getMessage()));
         }));
@@ -76,7 +79,7 @@ final class ForgeAddonsScreen extends Screen {
     public void render(MatrixStack pose, int mouseX, int mouseY, float delta) {
         renderBackground(pose);
         drawCenteredString(pose, font, title, width / 2, 12, 0xFFFFFF);
-        font.drawWordWrap(status, 8, 118, width - 16, 0xFFFFFF);
+        font.drawWordWrap(status, 8, 130, width - 16, 0xFFFFFF);
         source.render(pose, mouseX, mouseY, delta);
         super.render(pose, mouseX, mouseY, delta);
     }

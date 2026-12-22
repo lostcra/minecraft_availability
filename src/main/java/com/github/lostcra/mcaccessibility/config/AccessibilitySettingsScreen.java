@@ -41,7 +41,7 @@ public class AccessibilitySettingsScreen extends Screen {
     private Button deleteButton;
     private boolean installingAddon;
     private String addonSource = "";
-    private Component addonStatus = Component.translatable("mcaccessibility.addons.empty");
+    private Component addonStatus = Component.translatable("mcaccessibility.addons.jei_note");
 
     public AccessibilitySettingsScreen(Screen parent) {
         super(Component.translatable("mcaccessibility.settings.title"));
@@ -98,31 +98,34 @@ public class AccessibilitySettingsScreen extends Screen {
 
     private void initAddonsTab(int x, int y, int width) {
         addRenderableOnly(new StringWidget(x, y, width, 16, addonStatus, this.font));
-        EditBox source = addRenderableWidget(new EditBox(this.font, x, y + 22, width, 20,
+        Button jei = addRenderableWidget(Button.builder(Component.translatable("mcaccessibility.addons.jei"),
+                button -> installAddon(true)).bounds(x, y + 20, width, 20).build());
+        EditBox source = addRenderableWidget(new EditBox(this.font, x, y + 44, width, 20,
                 Component.translatable("mcaccessibility.addons.source")));
         source.setMaxLength(2048);
         source.setValue(addonSource);
         source.setResponder(value -> addonSource = value);
         Button install = addRenderableWidget(Button.builder(Component.translatable("mcaccessibility.addons.install"),
-                button -> installAddon(button)).bounds(x, y + 48, width, 20).build());
-        install.active = !installingAddon;
+                button -> installAddon(false)).bounds(x, y + 68, width, 20).build());
+        jei.active = install.active = !installingAddon;
     }
 
-    private void installAddon(Button button) {
+    private void installAddon(boolean jei) {
         String source = addonSource;
         if (installingAddon) return;
-        if (source.isBlank()) {
+        if (!jei && source.isBlank()) {
             SpeechEngine.getInstance().speak(Component.translatable("mcaccessibility.addons.source").getString(), true);
             return;
         }
         installingAddon = true;
-        button.active = false;
         Path game = net.fabricmc.loader.api.FabricLoader.getInstance().getGameDir();
         addonStatus = Component.translatable("mcaccessibility.addons.installing");
+        rebuildWidgets();
         SpeechEngine.getInstance().speak(addonStatus.getString(), true);
         CompletableFuture.supplyAsync(() -> {
             try {
-                return AddonInstaller.install(game, AddonInstaller.Loader.FABRIC, source);
+                return jei ? AddonInstaller.installJei(game, AddonInstaller.Loader.FABRIC)
+                        : AddonInstaller.install(game, AddonInstaller.Loader.FABRIC, source);
             } catch (IOException | RuntimeException error) {
                 throw new CompletionException(error);
             }

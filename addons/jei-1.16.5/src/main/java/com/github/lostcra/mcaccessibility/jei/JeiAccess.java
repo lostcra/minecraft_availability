@@ -2,6 +2,7 @@ package com.github.lostcra.mcaccessibility.jei;
 
 import com.github.lostcra.mcaccessibility.forge.ForgeAccessibility;
 import com.github.lostcra.mcaccessibility.forge.ForgeSpeech;
+import com.mojang.blaze3d.matrix.MatrixStack;
 import java.awt.Rectangle;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
@@ -15,6 +16,9 @@ import mezz.jei.api.ingredients.IIngredientType;
 import mezz.jei.api.recipe.IFocus;
 import mezz.jei.api.runtime.IJeiRuntime;
 import mezz.jei.config.KeyBindings;
+import mezz.jei.bookmarks.BookmarkList;
+import mezz.jei.gui.overlay.bookmarks.BookmarkOverlay;
+import mezz.jei.gui.ingredients.IIngredientListElement;
 import mezz.jei.gui.overlay.IngredientGrid;
 import mezz.jei.gui.overlay.IngredientGridWithNavigation;
 import mezz.jei.gui.overlay.IngredientListOverlay;
@@ -27,6 +31,8 @@ import mezz.jei.render.IngredientListSlot;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.screen.inventory.ContainerScreen;
+import net.minecraft.client.gui.widget.TextFieldWidget;
+import net.minecraft.util.text.TranslationTextComponent;
 import net.minecraft.client.renderer.Rectangle2d;
 import net.minecraft.client.resources.I18n;
 import net.minecraft.client.util.InputMappings;
@@ -59,6 +65,9 @@ public final class JeiAccess implements IModPlugin {
 
     private static final class Navigation implements ForgeAccessibility.Addon {
         private static final Field CONTENTS = JeiFields.field(IngredientListOverlay.class, "contents");
+        private static final Field BOOKMARK_GRID = JeiFields.field(BookmarkOverlay.class, "contents");
+        private static final Field BOOKMARK_LIST = JeiFields.field(BookmarkOverlay.class, "bookmarkList");
+        private static final int CATALOG_PAGE_SIZE = 36;
         private static final Field GRID = JeiFields.field(IngredientGridWithNavigation.class, "ingredientGrid");
         private static final Field GRID_PAGES = JeiFields.field(IngredientGridWithNavigation.class, "pageDelegate");
         private static final Field SLOTS = JeiFields.field(IngredientGrid.class, "guiIngredientSlots");
@@ -67,41 +76,112 @@ public final class JeiAccess implements IModPlugin {
         private List<RecipeLayout<?>> lastLayouts = Collections.emptyList();
         private Screen lastScreen;
         private int selectedRecipe;
+        private int selectedIngredient = -1;
+        private String lastRecipePage;
+        private int catalogPage;
+        private int bookmarkPage;
+        private Screen lastInventory;
 
         @Override public boolean handles(Screen screen) { return screen instanceof RecipesGui; }
 
         @Override public List<ForgeAccessibility.Section> inventorySections(ContainerScreen<?> screen) {
-            if (runtime == null || !(runtime.getIngredientListOverlay() instanceof IngredientListOverlay)) return Collections.emptyList();
+            if (runtime == null || !(runtime.getIngredientListOverlay() instanceof IngredientListOverlay)) {
+                return Collections.emptyList();
+            }
+            if (lastInventory != screen) {
+                lastInventory = screen;
+                catalogPage = bookmarkPage = 0;
+            }
             IngredientListOverlay overlay = (IngredientListOverlay) runtime.getIngredientListOverlay();
-            if (!overlay.isListDisplayed()) return Collections.emptyList();
-            IngredientGridWithNavigation contents = JeiFields.get(CONTENTS, overlay);
+            IngredientGridWithNavigation grid = overlay.isListDisplayed() ? JeiFields.get(CONTENTS, overlay) : null;
+            List<ForgeAccessibility.Section> sections = new ArrayList<>();
+            sections.add(section(screen, grid, false));
+            if (runtime.getBookmarkOverlay() instanceof BookmarkOverlay) {
+                BookmarkOverlay bookmarks = (BookmarkOverlay) runtime.getBookmarkOverlay();
+                sections.add(section(screen, bookmarks.isListDisplayed() ? JeiFields.get(BOOKMARK_GRID, bookmarks) : null, true));
+            }
+            return sections;
+        }
+
+        private ForgeAccessibility.Section section(ContainerScreen<?> screen, IngredientGridWithNavigation contents, boolean bookmarks) {
             IngredientGrid grid = JeiFields.get(GRID, contents);
             IPaged pages = JeiFields.get(GRID_PAGES, contents);
             IngredientListBatchRenderer slots = JeiFields.get(SLOTS, grid);
-            if (slots == null || pages == null) return Collections.emptyList();
+            String id = bookmarks ? "jei.bookmarks" : "jei";
             List<ForgeAccessibility.Control> controls = new ArrayList<>();
-            int index = 0;
-            for (IngredientListSlot slot : slots.getAllGuiIngredientSlots()) {
-                if (slot.getIngredientRenderer() == null) continue;
-                Object ingredient = slot.getIngredientRenderer().getElement().getIngredient();
-                Rectangle2d bounds = slot.getArea();
-                controls.add(new ForgeAccessibility.Control("jei." + index++,
-                        new Rectangle(bounds.getX(), bounds.getY(), bounds.getWidth(), bounds.getHeight()),
-                        () -> name(ingredient, true), () -> name(ingredient, true),
-                        () -> open(ingredient, IFocus.Mode.OUTPUT, true), () -> open(ingredient, IFocus.Mode.INPUT, true),
-                        key -> ingredientKey(ingredient, key, true)));
+            int page;
+            int pageCount;
+            if (slots != null && pages != null) {
+                page = pages.getPageNumber();
+                pageCount = Math.max(1, pages.getPageCount());
+                int index = 0;
+                for (IngredientListSlot slot : slots.getAllGuiIngredientSlots()) {
+                    if (slot.getIngredientRenderer() == null) continue;
+                    Rectangle2d bounds = slot.getArea();
+                    controls.add(control(id + "." + index++,
+                            new Rectangle(bounds.getX(), bounds.getY(), bounds.getWidth(), bounds.getHeight()),
+                            slot.getIngredientRenderer().getElement().getIngredient()));
+                }
+            } else {
+                List<?> entries = bookmarks ? bookmarkList().getIngredientList("") : runtime.getIngredientFilter().getFilteredIngredients();
+                pageCount = Math.max(1, (entries.size() + CATALOG_PAGE_SIZE - 1) / CATALOG_PAGE_SIZE);
+                page = Math.min(bookmarks ? bookmarkPage : catalogPage, pageCount - 1);
+                int start = page * CATALOG_PAGE_SIZE;
+                for (int i = start; i < Math.min(start + CATALOG_PAGE_SIZE, entries.size()); i++) {
+                    int slot = i - start;
+                    Object entry = entries.get(i);
+                    Object ingredient = bookmarks ? ((IIngredientListElement<?>) entry).getIngredient() : entry;
+                    controls.add(control(id + "." + slot, new Rectangle(slot % 9 * 16, slot / 9 * 16, 0, 0), ingredient));
+                }
             }
             if (controls.isEmpty()) {
-                Rectangle2d bounds = contents.getArea();
-                controls.add(new ForgeAccessibility.Control("jei.empty", new Rectangle(bounds.getX(), bounds.getY(), 16, 16),
-                        () -> tr("empty"), () -> tr("empty"), () -> {}, () -> {}));
+                String empty = tr(bookmarks ? "bookmarks_empty" : "empty");
+                controls.add(new ForgeAccessibility.Control(id + ".empty", new Rectangle(),
+                        () -> empty, () -> empty, () -> {}, () -> {}));
             }
-            return Collections.singletonList(new ForgeAccessibility.Section("jei", tr("page", pages.getPageNumber() + 1,
-                    Math.max(1, pages.getPageCount())), GLFW.GLFW_KEY_J, controls, key -> {
-                if (key == GLFW.GLFW_KEY_PAGE_UP) { pages.previousPage(); return true; }
-                if (key == GLFW.GLFW_KEY_PAGE_DOWN) { pages.nextPage(); return true; }
-                return false;
+            return new ForgeAccessibility.Section(id, tr(bookmarks ? "bookmark_page" : "page", page + 1, pageCount)
+                    + ". " + tr("inventory_hint"),
+                    bookmarks ? -1 : GLFW.GLFW_KEY_J, controls, key -> {
+                if (key == GLFW.GLFW_KEY_F) {
+                    search(screen);
+                    return true;
+                }
+                int step = key == GLFW.GLFW_KEY_PAGE_UP ? -1 : key == GLFW.GLFW_KEY_PAGE_DOWN ? 1 : 0;
+                if (step == 0) return false;
+                if (pages != null) {
+                    if (step < 0) pages.previousPage(); else pages.nextPage();
+                } else if (bookmarks) bookmarkPage = Math.floorMod(page + step, pageCount);
+                else catalogPage = Math.floorMod(page + step, pageCount);
+                return true;
+            });
+        }
+
+        private void search(ContainerScreen<?> screen) {
+            Minecraft.getInstance().setScreen(new SearchScreen(screen, () -> {
+                catalogPage = 0;
             }));
+            ForgeSpeech.speak(tr("search_hint"));
+        }
+
+        private static BookmarkList bookmarkList() {
+            return JeiFields.get(BOOKMARK_LIST, runtime.getBookmarkOverlay());
+        }
+
+        private static ForgeAccessibility.Control control(String id, Rectangle bounds, Object ingredient) {
+            return new ForgeAccessibility.Control(id, bounds, () -> name(ingredient, true), () -> name(ingredient, true),
+                    () -> open(ingredient, IFocus.Mode.OUTPUT, true), () -> open(ingredient, IFocus.Mode.INPUT, true),
+                    key -> {
+                        if (KeyBindings.bookmark.isActiveAndMatches(InputMappings.Type.KEYSYM.getOrCreate(key))) {
+                            BookmarkList list = bookmarkList();
+                            if (list != null) {
+                                boolean added = !list.remove(ingredient);
+                                if (added) list.add(ingredient);
+                                ForgeSpeech.speak(tr(added ? "bookmark_added" : "bookmark_removed", name(ingredient, false)));
+                            }
+                            return true;
+                        }
+                        return ingredientKey(ingredient, key, true);
+                    });
         }
 
         @Override public boolean inventoryItemKey(ItemStack stack, int key, int modifiers) {
@@ -122,23 +202,56 @@ public final class JeiAccess implements IModPlugin {
         @Override public boolean screenKey(Screen screen, int key, int modifiers) {
             if (!ForgeSpeech.screenNarrationEnabled() || runtime == null || !(screen instanceof RecipesGui)) return false;
             IRecipeGuiLogic logic = JeiFields.get(LOGIC, screen);
-            if (logic == null) return false;
+            if (logic == null || runtime.getIngredientListOverlay().hasKeyboardFocus()) return false;
             switch (key) {
                 case GLFW.GLFW_KEY_PAGE_UP: logic.previousPage(); return true;
                 case GLFW.GLFW_KEY_PAGE_DOWN: logic.nextPage(); return true;
+                case GLFW.GLFW_KEY_TAB:
+                    if ((modifiers & GLFW.GLFW_MOD_SHIFT) != 0) logic.previousRecipeCategory();
+                    else logic.nextRecipeCategory();
+                    return true;
                 case GLFW.GLFW_KEY_LEFT: logic.previousRecipeCategory(); return true;
                 case GLFW.GLFW_KEY_RIGHT: logic.nextRecipeCategory(); return true;
-                case GLFW.GLFW_KEY_UP:
-                case GLFW.GLFW_KEY_DOWN:
-                    List<RecipeLayout<?>> recipes = layouts(screen);
-                    if (!recipes.isEmpty()) {
-                        selectedRecipe = Math.floorMod(selectedRecipe + (key == GLFW.GLFW_KEY_UP ? -1 : 1), recipes.size());
-                        ForgeSpeech.speak(recipe(recipes.get(selectedRecipe), selectedRecipe + 1));
-                    }
-                    return true;
-                case GLFW.GLFW_KEY_R: speakPage(screen, layouts(screen)); return true;
-                default: return false;
+                case GLFW.GLFW_KEY_BACKSPACE: ((RecipesGui) screen).back(); return true;
+                default: break;
             }
+            List<RecipeLayout<?>> recipes = layouts(screen);
+            if (recipes.isEmpty()) return false;
+            selectedRecipe = Math.min(selectedRecipe, recipes.size() - 1);
+            int step = key == GLFW.GLFW_KEY_UP ? -1 : key == GLFW.GLFW_KEY_DOWN ? 1 : 0;
+            if (step != 0 && (modifiers & GLFW.GLFW_MOD_SHIFT) == 0) {
+                selectedRecipe = Math.floorMod(selectedRecipe + step, recipes.size());
+                selectedIngredient = -1;
+                ForgeSpeech.speak(recipe(recipes.get(selectedRecipe), selectedRecipe + 1));
+                return true;
+            }
+            List<Object> ingredients = new ArrayList<>();
+            for (IIngredientType<?> type : runtime.getIngredientManager().getRegisteredIngredientTypes()) {
+                recipes.get(selectedRecipe).getIngredientsGroup(type).getGuiIngredients().entrySet().stream()
+                        .sorted(Map.Entry.comparingByKey()).map(entry -> entry.getValue().getDisplayedIngredient())
+                        .filter(java.util.Objects::nonNull).forEach(ingredients::add);
+            }
+            if (step != 0) {
+                if (!ingredients.isEmpty()) {
+                    int from = selectedIngredient >= 0 ? selectedIngredient : step > 0 ? -1 : 0;
+                    selectedIngredient = Math.floorMod(from + step, ingredients.size());
+                    ForgeSpeech.speak(tr("slot", selectedIngredient + 1, name(ingredients.get(selectedIngredient), false)));
+                }
+                return true;
+            }
+            if (selectedIngredient >= 0 && selectedIngredient < ingredients.size()) {
+                Object ingredient = ingredients.get(selectedIngredient);
+                if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
+                    open(ingredient, IFocus.Mode.OUTPUT, true);
+                    return true;
+                }
+                if (ingredientKey(ingredient, key, true)) return true;
+            }
+            if (key == GLFW.GLFW_KEY_R) {
+                speakPage(screen, recipes, true);
+                return true;
+            }
+            return false;
         }
 
         @Override public void update(Screen screen) {
@@ -148,11 +261,15 @@ public final class JeiAccess implements IModPlugin {
                 return;
             }
             List<RecipeLayout<?>> recipes = layouts(screen);
-            if (lastScreen != screen || !lastLayouts.equals(recipes)) {
+            String page = recipeHeading(screen);
+            if (lastScreen != screen || !lastLayouts.equals(recipes) || !page.equals(lastRecipePage)) {
+                boolean opened = lastScreen != screen;
+                lastRecipePage = page;
                 lastScreen = screen;
                 lastLayouts = new ArrayList<>(recipes);
                 selectedRecipe = 0;
-                speakPage(screen, recipes);
+                selectedIngredient = -1;
+                speakPage(screen, recipes, opened);
             }
         }
 
@@ -161,12 +278,17 @@ public final class JeiAccess implements IModPlugin {
             return recipes == null ? Collections.emptyList() : recipes;
         }
 
-        private static void speakPage(Screen screen, List<RecipeLayout<?>> recipes) {
+        private static String recipeHeading(Screen screen) {
             IRecipeGuiLogic logic = JeiFields.get(LOGIC, screen);
-            if (logic == null || logic.getSelectedRecipeCategory() == null) return;
+            if (logic == null || logic.getSelectedRecipeCategory() == null) return tr("no_recipes");
+            return tr("recipes", logic.getSelectedRecipeCategory().getTitleAsTextComponent().getString(), logic.getPageString());
+        }
+
+        private static void speakPage(Screen screen, List<RecipeLayout<?>> recipes, boolean hint) {
             List<String> lines = new ArrayList<>();
-            lines.add(tr("recipes", logic.getSelectedRecipeCategory().getTitleAsTextComponent().getString(), logic.getPageString()));
+            lines.add(recipeHeading(screen));
             for (int i = 0; i < recipes.size(); i++) lines.add(recipe(recipes.get(i), i + 1));
+            if (hint) lines.add(tr("recipe_hint"));
             ForgeSpeech.speak(String.join(". ", lines));
         }
 
@@ -193,12 +315,62 @@ public final class JeiAccess implements IModPlugin {
         }
     }
 
+    private static final class SearchScreen extends Screen {
+        private final Screen parent;
+        private final Runnable resetSelection;
+        private TextFieldWidget field;
+
+        private SearchScreen(Screen parent, Runnable resetSelection) {
+            super(new TranslationTextComponent("mcaccessibility.jei.search"));
+            this.parent = parent;
+            this.resetSelection = resetSelection;
+        }
+
+        @Override protected void init() {
+            String value = field == null ? runtime.getIngredientFilter().getFilterText() : field.getValue();
+            int fieldWidth = Math.min(280, width - 16);
+            field = new TextFieldWidget(font, (width - fieldWidth) / 2, height / 2, fieldWidth, 20, title);
+            field.setMaxLength(1024);
+            field.setValue(value);
+            field.setResponder(text -> ForgeSpeech.speak(text.isEmpty() ? tr("search") : text));
+            children.add(field);
+            setFocused(field);
+            field.setFocus(true);
+        }
+
+        @Override public void render(MatrixStack matrices, int mouseX, int mouseY, float delta) {
+            renderBackground(matrices);
+            drawCenteredString(matrices, font, title, width / 2, height / 2 - 16, 0xFFFFFF);
+            field.render(matrices, mouseX, mouseY, delta);
+            super.render(matrices, mouseX, mouseY, delta);
+        }
+
+        @Override public void tick() { field.tick(); }
+
+        @Override public boolean isPauseScreen() { return false; }
+
+        @Override public boolean keyPressed(int key, int scanCode, int modifiers) {
+            if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
+                if (runtime != null) {
+                    runtime.getIngredientFilter().setFilterText(field.getValue());
+                    resetSelection.run();
+                    ForgeSpeech.speak(tr("search_results", runtime.getIngredientFilter().getFilteredIngredients().size()));
+                }
+                onClose();
+                return true;
+            }
+            return super.keyPressed(key, scanCode, modifiers);
+        }
+
+        @Override public void onClose() { minecraft.setScreen(parent); }
+    }
+
     private static boolean open(Object ingredient, IFocus.Mode mode, boolean announceMissing) {
         if (runtime == null) return false;
         IFocus<Object> focus = runtime.getRecipeManager().createFocus(mode, ingredient);
         Screen before = Minecraft.getInstance().screen;
         runtime.getRecipesGui().show(focus);
-        boolean opened = Minecraft.getInstance().screen != before;
+        boolean opened = Minecraft.getInstance().screen != before || before instanceof RecipesGui;
         if (!opened && announceMissing) ForgeSpeech.speak(tr("no_recipes"));
         return opened;
     }
