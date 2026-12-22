@@ -37,6 +37,10 @@ public final class ForgeSpeech {
         return config.isMasterEnabled() && config.isInventoryNarrationEnabled() && config.isKeyboardInventoryNav();
     }
 
+    public static boolean screenNarrationEnabled() {
+        return enabled() && config().isScreenNarrationEnabled();
+    }
+
     public static void speak(String text) {
         say(text, true);
     }

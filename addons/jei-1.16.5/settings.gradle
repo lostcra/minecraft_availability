@@ -1,0 +1,9 @@
+pluginManagement {
+    repositories {
+        maven { url = 'https://maven.minecraftforge.net/' }
+        gradlePluginPortal()
+    }
+}
+rootProject.name = 'minecraft_availability-jei'
+include 'forge-base'
+project(':forge-base').projectDir = file('../../ports/forge-1.16.5')

@@ -10,3 +10,5 @@ pluginManagement {
 }
 
 rootProject.name = 'minecraft_availability'
+include 'jei-addon'
+project(':jei-addon').projectDir = file('addons/jei-26.3')

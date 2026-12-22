@@ -1,0 +1,30 @@
+plugins { id 'java' }
+
+version = '1.0.0-dev.1'
+base.archivesName = 'minecraft_availability-jei-26.3'
+
+repositories {
+    maven {
+        url = 'https://api.modrinth.com/maven'
+        content { includeGroup 'maven.modrinth' }
+    }
+}
+
+dependencies {
+    compileOnly rootProject
+    compileOnly(providers.gradleProperty('jeiModernJar').isPresent()
+            ? files(providers.gradleProperty('jeiModernJar').get())
+            : 'maven.modrinth:jei:31.25.0.136')
+}
+
+sourceSets.main.compileClasspath += rootProject.sourceSets.main.compileClasspath
+sourceSets.main.java.srcDir '../jei-common/src/main/java'
+tasks.withType(JavaCompile).configureEach {
+    options.release = 25
+    options.encoding = 'UTF-8'
+}
+processResources {
+    inputs.property 'version', version
+    filesMatching('fabric.mod.json') { expand(version: version) }
+}
+jar { from(rootProject.file('LICENSE')) }

@@ -1,5 +1,6 @@
 package com.github.lostcra.mcaccessibility;
 
+import com.github.lostcra.mcaccessibility.addons.AddonInstaller;
 import com.github.lostcra.mcaccessibility.commands.AccessibilityCommands;
 import com.github.lostcra.mcaccessibility.config.AccessibilityConfig;
 import com.github.lostcra.mcaccessibility.integration.AccessibilityAddons;
@@ -29,6 +30,11 @@ public class MinecraftAvailabilityMod implements ClientModInitializer {
         // Load configuration
         AccessibilityConfig.setConfigDirectory(net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir().toFile());
         AccessibilityConfig.load();
+        try {
+            AddonInstaller.addonDirectory(net.fabricmc.loader.api.FabricLoader.getInstance().getGameDir());
+        } catch (java.io.IOException error) {
+            LOGGER.warn("Could not create the add-on folder", error);
+        }
 
         // Initialize Speech Engine
         SpeechEngine.getInstance();

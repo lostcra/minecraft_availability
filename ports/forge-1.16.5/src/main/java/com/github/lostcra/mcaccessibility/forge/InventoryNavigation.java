@@ -60,7 +60,7 @@ final class InventoryNavigation {
             ForgeSpeech.say(ForgeSpeech.tr(reading ? "inventory.enter" : "inventory.leave"), true);
             return true;
         }
-        if (!reading) return false;
+        if (!reading || ForgeAccessibility.inventoryInputCaptured(inventory)) return false;
         boolean repeat = key == GLFW.GLFW_KEY_R && (command == 0 || command == chord);
         if (!repeat && command != 0) return false;
         if (screen.getFocused() instanceof TextFieldWidget && key != GLFW.GLFW_KEY_TAB && command == 0) return false;
@@ -93,6 +93,24 @@ final class InventoryNavigation {
             return true;
         }
         Control control = selected(section);
+        if (section.id.equals(sectionId) && modifiers == 0) {
+            if (control.key.test(key)) return true;
+            if (section.sectionKey.test(key)) {
+                for (Section available : sections()) {
+                    if (available.id.equals(sectionId)) {
+                        select(available, selected(available), true, false);
+                        return true;
+                    }
+                }
+                highlighted = null;
+                return true;
+            }
+            if (control.id.startsWith("slot.")) {
+                int slotIndex = Integer.parseInt(control.id.substring("slot.".length()));
+                ItemStack stack = inventory.getMenu().getSlot(slotIndex).getItem();
+                if (!stack.isEmpty() && ForgeAccessibility.inventoryItemKey(stack, key, modifiers)) return true;
+            }
+        }
         if (repeat) select(section, control, true, true);
         else if (x != 0 || y != 0) {
             Control next = sectionId == null ? control : SlotNavigation.findNeighbor(section.controls,

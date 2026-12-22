@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "mcaccessibility_jei",
+  "version": "${version}",
+  "name": "Minecraft Availability for JEI",
+  "environment": "client",
+  "license": "AGPL-3.0-only",
+  "entrypoints": {
+    "jei_mod_plugin": ["com.github.lostcra.mcaccessibility.jei.JeiAccess"],
+    "mcaccessibility:accessibility_v1": ["com.github.lostcra.mcaccessibility.jei.JeiAccessibility"]
+  },
+  "depends": {
+    "minecraft": "26.3",
+    "java": ">=25",
+    "fabric-api": "*",
+    "mcaccessibility": ">=1.3.0-dev.1",
+    "jei": ">=31.25.0.136 <32"
+  }
+}

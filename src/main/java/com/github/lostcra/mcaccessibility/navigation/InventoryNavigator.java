@@ -7,6 +7,8 @@ import com.github.lostcra.mcaccessibility.mixin.AccessorAnvilScreen;
 import com.github.lostcra.mcaccessibility.mixin.AccessorCreativeModeInventoryScreen;
 import com.github.lostcra.mcaccessibility.tts.SpeechEngine;
 import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.AbstractRecipeBookScreen;
 import net.minecraft.client.gui.screens.inventory.AnvilScreen;
@@ -42,7 +44,8 @@ public class InventoryNavigator {
         WORKSTATION_OPTIONS,
         ANVIL_NAME,
         CREATIVE_TABS,
-        CREATIVE_SEARCH
+        CREATIVE_SEARCH,
+        ADDON
     }
 
     public record NavBlock(String id, String label, BlockType type, List<Slot> slots) {}
@@ -116,12 +119,39 @@ public class InventoryNavigator {
     }
 
     private static boolean isVirtualFocusActive(AbstractContainerScreen<?> screen) {
-        return (screen instanceof AbstractRecipeBookScreen<?> && RecipeBookNavigator.isActive())
+        return addonFocus(screen) != null
+                || (screen instanceof AbstractRecipeBookScreen<?> && RecipeBookNavigator.isActive())
                 || (screen instanceof StonecutterScreen && StonecutterNavigator.isActive())
                 || WorkstationOptions.hasFocus(screen)
                 || (screen instanceof CreativeModeInventoryScreen creative
                     && (hasCreativeTabsFocus(creative) || hasCreativeSearchFocus(creative)))
                 || (screen instanceof AnvilScreen && screen.getFocused() instanceof EditBox);
+    }
+
+    private static InventoryExtensions.Section addonFocus(AbstractContainerScreen<?> screen) {
+        if (!keyboardFocus || openScreen.get() != screen) return null;
+        InventoryExtensions.Section section = InventoryExtensions.find(currentBlockId);
+        return section != null && section.available(screen) ? section : null;
+    }
+
+    public static boolean addonKey(AbstractContainerScreen<?> screen, KeyEvent event) {
+        if (!AccessibilityConfig.get().isInventoryNarrationEnabled()) return false;
+        InventoryExtensions.Section section = addonFocus(screen);
+        if (section != null) return section.key(screen, event);
+        Slot slot = getKeyboardFocus(screen);
+        if (slot != null && slot.hasItem()) {
+            for (InventoryExtensions.Section candidate : InventoryExtensions.available(screen)) {
+                if (candidate.keyOnItem(slot.getItem(), event)) return true;
+            }
+        }
+        return false;
+    }
+
+    public static void drawAddonFocus(AbstractContainerScreen<?> screen, GuiGraphicsExtractor graphics) {
+        AccessibilityConfig config = AccessibilityConfig.get();
+        if (!config.isMasterEnabled() || !config.isInventoryNarrationEnabled() || !config.isKeyboardInventoryNav()) return;
+        InventoryExtensions.Section section = addonFocus(screen);
+        if (section != null) section.draw(screen, graphics);
     }
 
     public static boolean hasCreativeTabsFocus(CreativeModeInventoryScreen screen) {
@@ -341,6 +371,11 @@ public class InventoryNavigator {
             anvil.setFocused(((AccessorAnvilScreen) anvil).mcaccess$getNameBox());
             return;
         }
+        if (target.type() == BlockType.ADDON) {
+            screen.setFocused(null);
+            InventoryExtensions.find(target.id()).enter(screen);
+            return;
+        }
 
         if (target.slots().isEmpty()) return;
         Slot targetSlot = target.slots().get(0);
@@ -473,6 +508,11 @@ public class InventoryNavigator {
             blocks.add(new NavBlock("creative_trash", tr("inventory.binSlot"), BlockType.SLOTS, List.of(trash)));
         }
 
+        if (AccessibilityConfig.get().isInventoryNarrationEnabled()) {
+            for (InventoryExtensions.Section section : InventoryExtensions.available(screen)) {
+                blocks.add(new NavBlock(section.id(), section.title(), BlockType.ADDON, List.of()));
+            }
+        }
         return blocks;
     }
 

@@ -2,6 +2,7 @@ package com.github.lostcra.mcaccessibility.mixin;
 
 import com.github.lostcra.mcaccessibility.config.AccessibilityConfig;
 import com.github.lostcra.mcaccessibility.navigation.InventoryNavigator;
+import com.github.lostcra.mcaccessibility.navigation.InventoryExtensions;
 import com.github.lostcra.mcaccessibility.navigation.RecipeBookNavigator;
 import com.github.lostcra.mcaccessibility.navigation.StonecutterNavigator;
 import com.github.lostcra.mcaccessibility.navigation.WorkstationOptions;
@@ -67,6 +68,8 @@ public class MixinAbstractContainerScreen {
         mcaccess$lastMouseX = mouseX;
         mcaccess$lastMouseY = mouseY;
 
+        InventoryNavigator.drawAddonFocus(screen, graphics);
+
         Slot slot = InventoryNavigator.getKeyboardFocus(screen);
         if (slot != null) {
             int x = leftPos + slot.x;
@@ -107,7 +110,8 @@ public class MixinAbstractContainerScreen {
 
         AbstractContainerScreen<?> screen = (AbstractContainerScreen<?>) (Object) this;
 
-        if (WorkstationOptions.handleKey(screen, event)) {
+        if (InventoryExtensions.capturesKeyboard(screen)) return;
+        if (InventoryNavigator.addonKey(screen, event) || WorkstationOptions.handleKey(screen, event)) {
             cir.setReturnValue(true);
             return;
         }

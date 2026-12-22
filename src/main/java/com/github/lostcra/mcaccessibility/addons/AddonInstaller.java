@@ -9,8 +9,19 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
+import java.util.HashSet;
 import java.util.Locale;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import java.util.zip.ZipFile;
+import java.nio.charset.StandardCharsets;
+import java.io.InputStreamReader;
+import java.io.BufferedReader;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 
 public final class AddonInstaller {
     public static final String PIXELMON_URL =
@@ -28,7 +39,11 @@ public final class AddonInstaller {
 
     private AddonInstaller() {}
 
-    public static String install(Path gameDirectory, Loader loader, String input) throws IOException {
+    public static Path addonDirectory(Path gameDirectory) throws IOException {
+        return Files.createDirectories(gameDirectory.resolve("mods").resolve("addon"));
+    }
+
+    public static synchronized String install(Path gameDirectory, Loader loader, String input) throws IOException {
         String source = input.trim();
         if (source.isEmpty()) throw new IOException("Enter a JAR path or HTTPS URL");
         boolean remote = source.regionMatches(true, 0, "https://", 0, 8);
@@ -36,10 +51,14 @@ public final class AddonInstaller {
         URI uri = remote ? URI.create(source) : null;
         String filename = remote ? filename(Paths.get(uri.getPath())) : filename(file);
         if (!filename.toLowerCase(Locale.ROOT).endsWith(".jar")) throw new IOException("Expected a JAR file");
-        Path mods = Files.createDirectories(gameDirectory.resolve("mods"));
+        Path addons = addonDirectory(gameDirectory);
+        Path mods = addons.getParent();
+        Path stored = addons.resolve(filename);
         Path destination = mods.resolve(filename);
         if (Files.exists(destination)) throw new FileAlreadyExistsException(filename);
-        Path staged = Files.createTempFile(mods, ".mcavailability-", ".part");
+        boolean alreadyStored = file != null && Files.exists(stored) && Files.isSameFile(file, stored);
+        if (!alreadyStored && Files.exists(stored)) throw new FileAlreadyExistsException(stored.toString());
+        Path staged = Files.createTempFile(addons, ".mcavailability-", ".part");
         try {
             if (remote) {
                 URLConnection connection = uri.toURL().openConnection();
@@ -54,14 +73,65 @@ public final class AddonInstaller {
             } else {
                 Files.copy(file, staged, StandardCopyOption.REPLACE_EXISTING);
             }
-            try (ZipFile jar = new ZipFile(staged.toFile())) {
-                if (jar.getEntry(loader.descriptor) == null) throw new IOException("The JAR is for a different loader");
+            Set<String> ids = modIds(staged, loader);
+            if (ids.isEmpty()) throw new IOException("Expected a mod JAR for " + loader);
+            try (Stream<Path> entries = Files.list(mods)) {
+                for (Path other : entries.filter(Files::isRegularFile)
+                        .filter(path -> path.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".jar"))
+                        .collect(Collectors.toList())) {
+                    Set<String> installed;
+                    try {
+                        installed = modIds(other, loader);
+                    } catch (IOException | RuntimeException ignored) {
+                        continue;
+                    }
+                    if (installed.stream().anyMatch(ids::contains)) throw new FileAlreadyExistsException(other.getFileName().toString());
+                }
             }
-            Files.move(staged, destination);
+            // Both supported loaders scan the top-level mods directory. Keep an installable copy in addon/.
+            Path active = Files.createTempFile(mods, ".mcavailability-", ".part");
+            boolean storedNow = false;
+            try {
+                if (!alreadyStored) {
+                    Files.move(staged, stored);
+                    storedNow = true;
+                }
+                Files.copy(stored, active, StandardCopyOption.REPLACE_EXISTING);
+                Files.move(active, destination);
+            } catch (IOException error) {
+                if (storedNow) Files.deleteIfExists(stored);
+                throw error;
+            } finally {
+                Files.deleteIfExists(active);
+            }
             return filename;
         } finally {
             Files.deleteIfExists(staged);
         }
+    }
+
+    private static Set<String> modIds(Path archive, Loader loader) throws IOException {
+        Set<String> ids = new HashSet<>();
+        try (ZipFile jar = new ZipFile(archive.toFile())) {
+            java.util.zip.ZipEntry entry = jar.getEntry(loader.descriptor);
+            if (entry == null) return ids;
+            try (BufferedReader reader = new BufferedReader(new InputStreamReader(jar.getInputStream(entry), StandardCharsets.UTF_8))) {
+                if (loader == Loader.FABRIC) {
+                    JsonObject metadata = new JsonParser().parse(reader).getAsJsonObject();
+                    if (metadata.has("id")) ids.add(metadata.get("id").getAsString());
+                } else {
+                    Pattern id = Pattern.compile("^modId\\s*=\\s*['\"]([^'\"]+)['\"]");
+                    boolean inMod = false;
+                    for (String line; (line = reader.readLine()) != null;) {
+                        String text = line.trim();
+                        if (text.startsWith("[")) inMod = text.matches("\\[\\[mods]]\\s*(?:#.*)?");
+                        Matcher matcher = id.matcher(text);
+                        if (inMod && matcher.find()) ids.add(matcher.group(1));
+                    }
+                }
+            }
+        }
+        return ids;
     }
 
     private static String filename(Path path) throws IOException {

@@ -1,6 +1,7 @@
 package com.github.lostcra.mcaccessibility.legacy;
 
 import com.github.lostcra.mcaccessibility.api.AccessibilityAddon;
+import com.github.lostcra.mcaccessibility.addons.AddonInstaller;
 import com.github.lostcra.mcaccessibility.api.AccessibilityApi;
 import com.github.lostcra.mcaccessibility.api.NarrationFeature;
 import com.github.lostcra.mcaccessibility.api.ScreenLabel;
@@ -34,6 +35,11 @@ public final class LegacyAccessibility implements ClientModInitializer {
     public void onInitializeClient() {
         AccessibilityConfig.setConfigDirectory(FabricLoader.getInstance().getConfigDir().toFile());
         AccessibilityConfig.load();
+        try {
+            AddonInstaller.addonDirectory(FabricLoader.getInstance().getGameDir());
+        } catch (java.io.IOException error) {
+            LogManager.getLogger("Minecraft Availability").warn("Could not create the add-on folder", error);
+        }
         LegacySpeech.reloadCustom();
         for (EntrypointContainer<AccessibilityAddon> entry : FabricLoader.getInstance()
                 .getEntrypointContainers("mcaccessibility:accessibility_v1", AccessibilityAddon.class)) {

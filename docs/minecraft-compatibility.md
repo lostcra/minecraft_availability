@@ -42,6 +42,8 @@ The standalone Forge base in `ports/forge-1.16.5` provides Minecraft menus, chat
 
 The optional Pixelmon add-on in `addons/pixelmon-1.16.5` registers Pixelmon screens, item descriptions and the party inventory section with the Forge base. Install the Forge base, Pixelmon 9.1.13 and the add-on in the same profile. Open **Add-ons** in Minecraft Availability settings to download the approved Pixelmon add-on, or use the `minecraft-availability-pixelmon-1.16.5` build artifact. The installer places the JAR in that profile's `mods` folder. Restart Minecraft to load it. [Pixelmon controls (Russian)](../addons/pixelmon-1.16.5/README.md)
 
+The JEI add-on targets Forge 1.16.5 and Fabric 26.3. Use the `minecraft-availability-jei-1.16.5` or `minecraft-availability-jei-26.3` build artifact for the matching profile, alongside JEI and Minecraft Availability 1.3.0-dev.1 or later. In **Add-ons**, enter the add-on JAR path. The installer stores the JAR in `mods/addon` and activates a copy in `mods` for the next launch. [JEI controls (Russian)](../README.RU.md)
+
 The Add-ons tab also accepts a local JAR path or an HTTPS URL for the active loader. The 26.3 catalog is empty until an add-on is approved for that version.
 
 ## Verification for each port
