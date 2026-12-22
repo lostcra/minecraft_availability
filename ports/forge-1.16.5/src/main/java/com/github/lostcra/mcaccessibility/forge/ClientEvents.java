@@ -1,21 +1,26 @@
 package com.github.lostcra.mcaccessibility.forge;
 
 
-import java.util.LinkedHashSet;
-import java.util.Set;
+import java.util.ArrayList;
+import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.AccessibilityScreen;
+import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.gui.screen.inventory.ContainerScreen;
+import net.minecraft.client.resources.I18n;
 import net.minecraft.client.gui.widget.button.Button;
 import net.minecraft.util.text.TranslationTextComponent;
 import net.minecraft.client.settings.NarratorStatus;
 import net.minecraft.item.ItemStack;
 
 import net.minecraft.util.text.ChatType;
+import net.minecraft.util.text.TextFormatting;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.GuiScreenEvent;
 import net.minecraftforge.client.event.ClientChatReceivedEvent;
 import net.minecraftforge.client.event.InputEvent;
 import net.minecraftforge.client.event.RenderTooltipEvent;
+import net.minecraftforge.client.event.RenderGameOverlayEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
@@ -30,6 +35,8 @@ public final class ClientEvents {
     private static int hotbar = -1;
     private static String tooltip;
     private static long tooltipSeen;
+    private static Screen tooltipScreen;
+    private static boolean debugRead;
 
     private ClientEvents() {}
 
@@ -61,6 +68,17 @@ public final class ClientEvents {
         ForgeAccessibility.update(client.screen);
         MINECRAFT_SCREENS.update(client.screen);
         INVENTORY.update(client.screen);
+        readHeldItem(client);
+        if (!client.options.renderDebug || client.player == null || !ForgeSpeech.enabled()
+                || !ForgeSpeech.config().isF3NarrationEnabled()) {
+            if (debugRead && !client.options.renderDebug && client.player != null && ForgeSpeech.config().isF3NarrationEnabled()) {
+                ForgeSpeech.speak(I18n.get("mcaccessibility.f3.closed"));
+            }
+            debugRead = false;
+        }
+    }
+
+    private static void readHeldItem(Minecraft client) {
         if (client.player == null || client.screen != null || !ForgeSpeech.enabled()) {
             held = ItemStack.EMPTY;
             hotbar = -1;
@@ -78,16 +96,39 @@ public final class ClientEvents {
 
     @SubscribeEvent
     public static void tooltip(RenderTooltipEvent.PostText event) {
-        if (!ForgeSpeech.enabled() || !ForgeSpeech.config().isDetailedTooltips()
-                || INVENTORY.focused(Minecraft.getInstance().screen) || event.getStack().isEmpty()) return;
-        Set<String> lines = new LinkedHashSet<>();
-        event.getLines().forEach(line -> ForgeSpeech.add(lines, line.getString()));
-        ForgeAccessibility.appendItemText(event.getStack(), lines);
-        String text = lines.isEmpty() ? ForgeSpeech.item(event.getStack()) : ForgeSpeech.sentences(lines);
+        if (!ForgeSpeech.enabled() || event.getStack().isEmpty()) return;
+        Screen screen = Minecraft.getInstance().screen;
+        if (screen instanceof ContainerScreen) {
+            if (!ForgeSpeech.config().isInventoryNarrationEnabled()) return;
+        } else if (!ForgeSpeech.config().isDetailedTooltips()) return;
+        String text = ForgeSpeech.item(event.getStack(), event.getLines());
         long now = System.nanoTime();
-        if (!text.equals(tooltip) || now - tooltipSeen > 500_000_000L) ForgeSpeech.say(text, true);
+        if (screen != tooltipScreen || !text.equals(tooltip) || now - tooltipSeen > 500_000_000L) ForgeSpeech.speak(text);
+        tooltipScreen = screen;
         tooltip = text;
         tooltipSeen = now;
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void debugText(RenderGameOverlayEvent.Text event) {
+        Minecraft client = Minecraft.getInstance();
+        if (debugRead || client.screen != null || client.player == null || !client.options.renderDebug
+                || !ForgeSpeech.enabled() || !ForgeSpeech.config().isF3NarrationEnabled()
+                || (event.getLeft().isEmpty() && event.getRight().isEmpty())) return;
+        List<String> lines = new ArrayList<>();
+        lines.add(I18n.get("mcaccessibility.f3.title"));
+        appendDebugLines(lines, event.getLeft());
+        appendDebugLines(lines, event.getRight());
+        ForgeSpeech.speak(ForgeSpeech.sentences(lines));
+        debugRead = true;
+    }
+
+    private static void appendDebugLines(List<String> lines, List<String> column) {
+        for (String line : column) {
+            if (line == null) continue;
+            String text = TextFormatting.stripFormatting(line).trim();
+            if (!text.isEmpty()) lines.add(text);
+        }
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
@@ -137,6 +178,12 @@ public final class ClientEvents {
             return true;
         }
         if (ForgeAccessibility.shortcut(client, key)) return true;
+        if (key == GLFW.GLFW_KEY_F && client.screen == null && client.player != null
+                && ForgeSpeech.config().isF3NarrationEnabled()) {
+            client.options.renderDebug = true;
+            debugRead = false;
+            return true;
+        }
         if (key == GLFW.GLFW_KEY_R && client.screen == null && client.player != null) {
             ForgeSpeech.say(ForgeSpeech.item(client.player.getMainHandItem()), true);
             return true;

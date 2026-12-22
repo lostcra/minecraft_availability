@@ -81,8 +81,14 @@ public final class LegacyAccessibility implements ClientModInitializer {
     public static String slotDetails(Slot slot) {
         if (!slot.hasItem() || !enabled(NarrationFeature.ITEM_DETAILS)) return "";
         ItemStack stack = slot.getItem();
+        Minecraft client = Minecraft.getInstance();
+        TooltipFlag flag = client.options.advancedItemTooltips ? TooltipFlag.Default.ADVANCED : TooltipFlag.Default.NORMAL;
+        return itemDetails(stack, stack.getTooltipLines(client.player, flag));
+    }
+
+    public static String itemDetails(ItemStack stack, List<Component> tooltip) {
+        if (!enabled(NarrationFeature.ITEM_DETAILS)) return "";
         Set<String> detail = new LinkedHashSet<>();
-        List<Component> tooltip = stack.getTooltipLines(Minecraft.getInstance().player, TooltipFlag.Default.NORMAL);
         for (int i = 1; i < tooltip.size(); i++) addText(detail, tooltip.get(i));
         for (Component description : PROVIDERS.itemNarration(stack.getItem(), stack)) addText(detail, description);
         return detail.isEmpty() ? "" : ". " + String.join(". ", detail);

@@ -1,7 +1,10 @@
 package com.github.lostcra.mcaccessibility.legacy;
 
 import com.github.lostcra.mcaccessibility.config.AccessibilityConfig;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.core.BlockPos;
@@ -11,12 +14,18 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
 
 public final class LegacyDebugNarration {
+    private static boolean overlayRead;
+
     private LegacyDebugNarration() {
     }
 
     public static boolean read(Minecraft client) {
         if (!LegacySpeech.isEnabled() || !AccessibilityConfig.get().isF3NarrationEnabled()
                 || client.player == null || client.level == null) return false;
+        if (client.options.renderDebug) {
+            overlayRead = false;
+            return true;
+        }
         BlockPos pos = client.player.blockPosition();
         ResourceLocation biome = client.level.registryAccess().registryOrThrow(Registry.BIOME_REGISTRY)
                 .getKey(client.level.getBiome(pos));
@@ -36,6 +45,33 @@ public final class LegacyDebugNarration {
         }
         LegacySpeech.speak(summary + target + ". " + tr("day", client.level.getDayTime() / 24000L));
         return true;
+    }
+
+    public static boolean shouldReadOverlay(Minecraft client) {
+        return !overlayRead && client.screen == null && client.player != null && LegacySpeech.isEnabled()
+                && AccessibilityConfig.get().isF3NarrationEnabled();
+    }
+
+    public static void readOverlay(List<String> left, List<String> right) {
+        List<String> lines = new ArrayList<>();
+        lines.add(tr("title"));
+        appendLines(lines, left);
+        appendLines(lines, right);
+        LegacySpeech.speak(String.join(". ", lines));
+        overlayRead = true;
+    }
+
+    public static void closeOverlay() {
+        if (AccessibilityConfig.get().isF3NarrationEnabled()) LegacySpeech.speak(tr("closed"));
+        overlayRead = false;
+    }
+
+    private static void appendLines(List<String> lines, List<String> column) {
+        for (String line : column) {
+            if (line == null) continue;
+            String text = ChatFormatting.stripFormatting(line).trim();
+            if (!text.isEmpty()) lines.add(text);
+        }
     }
 
     private static String format(double value) {

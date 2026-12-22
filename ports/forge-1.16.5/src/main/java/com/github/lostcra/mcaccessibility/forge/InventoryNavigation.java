@@ -7,6 +7,7 @@ import com.github.lostcra.mcaccessibility.navigation.SlotNavigation;
 import com.mojang.blaze3d.matrix.MatrixStack;
 import java.awt.Rectangle;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
@@ -192,7 +193,9 @@ final class InventoryNavigation {
     }
 
     private String readSlot(Slot slot, InventorySections.Section section, boolean includeCarried) {
-        String item = ForgeSpeech.item(slot.getItem());
+        ItemStack stack = slot.getItem();
+        String item = ForgeSpeech.item(stack, !stack.isEmpty() && ForgeSpeech.config().isDetailedTooltips()
+                ? inventory.getTooltipFromItem(stack) : Collections.emptyList());
         String result = section == InventorySections.Section.HOTBAR
                 ? I18n.get("mcaccessibility.inventory.hotbar_slot", slot.getSlotIndex() + 1) + ". " + item
                 : ForgeSpeech.tr("inventory.slot", slot.index + 1, item);

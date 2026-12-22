@@ -61,6 +61,7 @@ public final class ForgeSettingsScreen extends Screen {
             toggle(x + 156, 80, "speech.held_item", config::isHeldItemNarrationEnabled, config::setHeldItemNarrationEnabled);
 
             toggle(x, 104, "advanced.inv_keys", config::isKeyboardInventoryNav, config::setKeyboardInventoryNav);
+            toggle(x + 156, 104, "speech.f3", config::isF3NarrationEnabled, config::setF3NarrationEnabled);
         }
         button(x, 152, tr(speechPage ? "tab.narration" : "tab.synthesizer"), this::switchTab);
         button(x + 156, 152, tr("addons.title"), () -> minecraft.setScreen(new ForgeAddonsScreen(this)));

@@ -10,6 +10,8 @@ import com.pixelmonmod.pixelmon.api.pokemon.species.moves.Moves;
 import com.pixelmonmod.pixelmon.battles.attacks.ImmutableAttack;
 import com.pixelmonmod.pixelmon.battles.attacks.Attack;
 import com.pixelmonmod.pixelmon.battles.attacks.ZMove;
+import com.pixelmonmod.pixelmon.client.ClientProxy;
+import com.pixelmonmod.pixelmon.client.gui.ItemDropsScreen;
 import com.pixelmonmod.pixelmon.api.storage.PokemonStorage;
 import com.pixelmonmod.pixelmon.api.storage.StoragePosition;
 import com.pixelmonmod.pixelmon.client.gui.battles.AttackData;
@@ -54,6 +56,9 @@ import com.pixelmonmod.pixelmon.client.storage.ClientStorageManager;
 import com.pixelmonmod.pixelmon.config.starter.Starter;
 import com.pixelmonmod.pixelmon.config.starter.StarterList;
 import com.pixelmonmod.pixelmon.battles.raids.RaidData;
+import com.pixelmonmod.pixelmon.comm.packetHandlers.itemDrops.ItemDropMode;
+import com.pixelmonmod.pixelmon.comm.packetHandlers.itemDrops.ItemDropPacket;
+import com.pixelmonmod.pixelmon.entities.pixelmon.drops.DroppedItem;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -70,6 +75,7 @@ import net.minecraft.client.gui.widget.button.Button;
 import net.minecraft.client.gui.widget.TextFieldWidget;
 import net.minecraft.client.gui.IGuiEventListener;
 import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.resources.I18n;
 import net.minecraftforge.fml.common.ObfuscationReflectionHelper;
 import org.apache.logging.log4j.LogManager;
 import org.apache.commons.lang3.tuple.Pair;
@@ -103,6 +109,8 @@ final class NativeScreens {
             shopDialogue = null;
             if (next instanceof PokeCheckerScreen) {
                 PixelmonText.say(cardPage((PokeCheckerScreen) next), true);
+            } else if (next instanceof ItemDropsScreen) {
+                PixelmonText.say(lootSummary((ItemDropsScreen) next), true);
             } else if (supports(next)) {
                 PixelmonText.say(next instanceof BattleScreen
                         ? title(next) + ". " + PixelmonText.tr("battle.health.help") : title(next), true);
@@ -180,6 +188,7 @@ final class NativeScreens {
         }
         if (key != GLFW.GLFW_KEY_TAB && key != GLFW.GLFW_KEY_LEFT && key != GLFW.GLFW_KEY_RIGHT
                 && key != GLFW.GLFW_KEY_UP && key != GLFW.GLFW_KEY_DOWN && key != GLFW.GLFW_KEY_ENTER
+                && !(current instanceof ItemDropsScreen && key == GLFW.GLFW_KEY_KP_ENTER)
                 && key != GLFW.GLFW_KEY_SPACE && key != GLFW.GLFW_KEY_R
                 && key != GLFW.GLFW_KEY_PAGE_UP && key != GLFW.GLFW_KEY_PAGE_DOWN) return false;
         List<Target> targets = targets(current);
@@ -219,6 +228,7 @@ final class NativeScreens {
                 }
                 return false;
             case GLFW.GLFW_KEY_ENTER:
+            case GLFW.GLFW_KEY_KP_ENTER:
             case GLFW.GLFW_KEY_SPACE:
                 if (focused == null) return false;
                 if (current instanceof PCScreen && focused.id.startsWith("pc.slot.")) {
@@ -246,7 +256,14 @@ final class NativeScreens {
         ClientBattleManager battle = current instanceof BattleScreen ? ((BattleScreen) current).bm : null;
         Object previousMode = battle == null ? null : battle.getMode();
         Object previousBag = battle == null ? null : battle.bagSection;
-        current.mouseClicked(target.centerX(), target.centerY(), 0);
+        if (current instanceof ItemDropsScreen && target.id.startsWith("loot.item.")) {
+            // This screen uses the last rendered hover index for item clicks, independently of click coordinates.
+            int slot = Integer.parseInt(target.id.substring("loot.item.".length()));
+            set(Fields.LOOT_HOVER, current, slot);
+            current.mouseClicked(target.centerX(), (current.height - 182) / 2.0, 0);
+        } else {
+            current.mouseClicked(target.centerX(), target.centerY(), 0);
+        }
         if (Minecraft.getInstance().screen != current) return;
         current.mouseReleased(target.centerX(), target.centerY(), 0);
         if (battle != null && previousMode != battle.getMode()) {
@@ -389,6 +406,7 @@ final class NativeScreens {
 
     private String summary() {
         if (isStarterIntro(screen)) return PixelmonText.tr("starter.intro");
+        if (screen instanceof ItemDropsScreen) return lootSummary((ItemDropsScreen) screen);
         Set<String> lines = new LinkedHashSet<>();
         if (!(screen instanceof BattleScreen)) PixelmonText.add(lines, title(screen));
         if (screen instanceof BattleScreen) {
@@ -473,6 +491,7 @@ final class NativeScreens {
     private List<Target> targets(Screen current) {
         List<Target> result = new ArrayList<>();
         if (current == null || isStarterIntro(current)) return result;
+        if (current instanceof ItemDropsScreen) return lootTargets((ItemDropsScreen) current);
         if (current instanceof ChooseStarterScreen) {
             starterTargets((ChooseStarterScreen) current, result);
             return result;
@@ -543,6 +562,43 @@ final class NativeScreens {
             }
         }
         widgetTargets(current.children(), "screen.", result);
+        return result;
+    }
+
+    private static String lootSummary(ItemDropsScreen screen) {
+        List<String> lines = new ArrayList<>();
+        lines.add(PixelmonText.tr("loot.title"));
+        ItemDropPacket drops = get(Fields.LOOT_DROPS, screen);
+        if (drops == null) return PixelmonText.sentences(lines);
+        if (drops.hasCustomTitle && drops.customTitle != null) {
+            lines.add(drops.customTitle.getString());
+        } else if (drops.mode == ItemDropMode.NormalTrainer) {
+            lines.add(I18n.get("gui.guiItemDrops.beatTrainer1"));
+        } else if (drops.mode == ItemDropMode.Boss && ClientProxy.battleManager != null) {
+            PixelmonClientData[] opponents = ClientProxy.battleManager.displayedEnemyPokemon;
+            if (opponents != null && opponents.length > 0 && opponents[0] != null && opponents[0].species != null) {
+                lines.add(I18n.get("gui.guiItemDrops.beatBossPixelmon1", opponents[0].species.getLocalizedName()));
+            }
+        }
+        for (Target target : lootTargets(screen)) lines.add(target.text);
+        lines.add(PixelmonText.tr("loot.help"));
+        return PixelmonText.sentences(lines);
+    }
+
+    private static List<Target> lootTargets(ItemDropsScreen screen) {
+        List<Target> result = new ArrayList<>();
+        ItemDropPacket drops = get(Fields.LOOT_DROPS, screen);
+        if (drops == null || drops.items == null) return result;
+        int left = (screen.width - 280) / 2;
+        int top = (screen.height - 182) / 2;
+        for (int i = 0; i < drops.items.length; i++) {
+            DroppedItem drop = drops.items[i];
+            if (drop == null || drop.item == null || drop.item.isEmpty()) continue;
+            result.add(new Target("loot.item." + i, left + 15 + i % 4 * 40, top + 45 + i / 4 * 30, 24, 24,
+                    PixelmonText.item(drop.item), Fields.LOOT_HOVER != null));
+        }
+        result.add(new Target("loot.take_all", left + 180, top + 150, 90, 20, I18n.get("gui.guiItemDrops.takeAll")));
+        result.add(new Target("loot.drop_all", left + 10, top + 150, 90, 20, I18n.get("gui.guiItemDrops.drop")));
         return result;
     }
 
@@ -859,6 +915,8 @@ final class NativeScreens {
     }
 
     private static final class Fields {
+        private static final Field LOOT_DROPS = field(ItemDropsScreen.class, "drops");
+        private static final Field LOOT_HOVER = field(ItemDropsScreen.class, "mouseOverIndex");
         private static final Field STARTER_PHASE = field(ChooseStarterScreen.class, "currentScreen");
         private static final Field STARTER_BUTTONS = field(ChooseStarterScreen.class, "starterButtons");
         private static final Field STARTER_COMMANDS = field(ChooseStarterScreen.class, "buttons");

@@ -1,4 +1,6 @@
 {
+  "mcaccessibility_pixelmon.loot.title": "Добыча после боя",
+  "mcaccessibility_pixelmon.loot.help": "Выберите предмет или действие клавишей Tab или стрелками. Нажмите Enter, чтобы подтвердить выбор, R, чтобы повторить его, или Control Alt R, чтобы прочитать всё окно.",
   "mcaccessibility_pixelmon.learn_move.prompt": "%s может выучить новый приём. Нажмите Tab или стрелки, чтобы выбрать приём для замены или пропустить изучение. Нажмите Enter, чтобы продолжить. Новый приём. %s",
   "mcaccessibility_pixelmon.learn_move.replace": "Заменить %s",
   "mcaccessibility_pixelmon.learn_move.skip": "Пропустить изучение приёма %s",

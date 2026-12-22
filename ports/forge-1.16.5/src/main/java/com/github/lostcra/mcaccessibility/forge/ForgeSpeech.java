@@ -18,6 +18,7 @@ import java.util.Collections;
 import java.util.List;
 import net.minecraft.client.gui.chat.NarratorChatListener;
 import net.minecraft.client.resources.I18n;
+import net.minecraft.util.text.ITextProperties;
 
 public final class ForgeSpeech {
     private static final SpeechBackend MOJANG = new VanillaBackend();
@@ -47,13 +48,18 @@ public final class ForgeSpeech {
     static AccessibilityConfig config() { return AccessibilityConfig.get(); }
 
     public static String item(ItemStack stack) {
+        return item(stack, config().isDetailedTooltips() && !stack.isEmpty()
+                ? stack.getTooltipLines(Minecraft.getInstance().player, ITooltipFlag.TooltipFlags.NORMAL)
+                : Collections.emptyList());
+    }
+
+    static String item(ItemStack stack, List<? extends ITextProperties> tooltip) {
         if (stack.isEmpty()) return tr("empty");
         Set<String> lines = new LinkedHashSet<>();
         add(lines, stack.getHoverName().getString());
         if (stack.getCount() > 1) add(lines, tr("item.count", stack.getCount()));
         if (config().isDetailedTooltips()) {
-            stack.getTooltipLines(Minecraft.getInstance().player, ITooltipFlag.TooltipFlags.NORMAL)
-                    .forEach(line -> add(lines, line.getString()));
+            tooltip.forEach(line -> add(lines, line.getString()));
             ForgeAccessibility.appendItemText(stack, lines);
         }
         return sentences(lines);

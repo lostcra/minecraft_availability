@@ -251,6 +251,7 @@
   "mcaccessibility.advancements.completed": "Completed.",
   "mcaccessibility.advancements.incomplete": "Incomplete",
   "mcaccessibility.advancements.progress": "progress %s%%",
+  "mcaccessibility.f3.title": "F3 debug overlay",
   "mcaccessibility.f3.closed": "F3 menu closed.",
   "mcaccessibility.f3.options": "F3 menu. Debug settings.",
   "mcaccessibility.f3.summary": "F3 menu. Coordinates: X %s, Y %s, Z %s. Block: %s %s %s. Facing: %s. Biome: %s. Light: %s",

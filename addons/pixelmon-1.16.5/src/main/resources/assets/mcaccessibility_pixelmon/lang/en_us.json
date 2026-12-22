@@ -1,4 +1,6 @@
 {
+  "mcaccessibility_pixelmon.loot.title": "Battle loot",
+  "mcaccessibility_pixelmon.loot.help": "Use Tab or the arrow keys to select an item or action. Press Enter to activate it, R to repeat the selection, or Control Alt R to read the whole screen.",
   "mcaccessibility_pixelmon.learn_move.prompt": "%s can learn a new move. Use Tab or the arrow keys to choose a move to replace or skip learning. Press Enter to continue. New move. %s",
   "mcaccessibility_pixelmon.learn_move.replace": "Replace %s",
   "mcaccessibility_pixelmon.learn_move.skip": "Skip learning %s",

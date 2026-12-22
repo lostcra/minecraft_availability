@@ -10,7 +10,6 @@ import com.github.lostcra.mcaccessibility.legacy.LegacyOptionsNavigation;
 import net.minecraft.client.KeyboardHandler;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.advancements.AdvancementsScreen;
-import net.minecraft.client.resources.language.I18n;
 import org.lwjgl.glfw.GLFW;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -24,10 +23,12 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 class BackportKeyboardMixin {
     @Shadow @Final private Minecraft minecraft;
     @Unique private int mcaccess$shift = GLFW.GLFW_KEY_UNKNOWN;
+    @Unique private boolean mcaccess$debugWasOpen;
 
     @Inject(method = "keyPress", at = @At("HEAD"), cancellable = true)
     private void shortcuts(long window, int key, int scanCode, int action, int modifiers, CallbackInfo ci) {
         if (window != minecraft.getWindow().getWindow()) return;
+        if (key == GLFW.GLFW_KEY_F3 && action == GLFW.GLFW_RELEASE) mcaccess$debugWasOpen = minecraft.options.renderDebug;
         if (action == GLFW.GLFW_RELEASE && key == mcaccess$shift) {
             mcaccess$shift = GLFW.GLFW_KEY_UNKNOWN;
             if (LegacyRecipeNavigation.enter(minecraft.screen)) ci.cancel();
@@ -59,8 +60,7 @@ class BackportKeyboardMixin {
     @Inject(method = "keyPress", at = @At("RETURN"))
     private void debugOverlay(long window, int key, int scanCode, int action, int modifiers, CallbackInfo ci) {
         if (window != minecraft.getWindow().getWindow() || action != GLFW.GLFW_RELEASE || key != GLFW.GLFW_KEY_F3
-                || minecraft.screen != null || minecraft.player == null || !AccessibilityConfig.get().isF3NarrationEnabled()) return;
-        if (minecraft.options.renderDebug) LegacyDebugNarration.read(minecraft);
-        else LegacySpeech.speak(I18n.get("mcaccessibility.f3.closed"));
+                || !mcaccess$debugWasOpen || minecraft.options.renderDebug) return;
+        LegacyDebugNarration.closeOverlay();
     }
 }

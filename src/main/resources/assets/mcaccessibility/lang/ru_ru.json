@@ -251,6 +251,7 @@
   "mcaccessibility.advancements.completed": "Выполнено.",
   "mcaccessibility.advancements.incomplete": "Не выполнено",
   "mcaccessibility.advancements.progress": "прогресс %s%%",
+  "mcaccessibility.f3.title": "Меню отладки F3",
   "mcaccessibility.f3.closed": "Меню F3 закрыто.",
   "mcaccessibility.f3.options": "Меню F3. Настройки отладки.",
   "mcaccessibility.f3.summary": "Меню F3. Координаты: X %s, Y %s, Z %s. Блок: %s %s %s. Направление: %s. Биом: %s. Свет: %s",
