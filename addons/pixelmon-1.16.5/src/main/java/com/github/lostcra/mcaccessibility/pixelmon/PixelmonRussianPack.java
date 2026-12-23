@@ -8,6 +8,7 @@ import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.InputStreamReader;
 import java.io.Reader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -49,7 +50,7 @@ final class PixelmonRussianPack extends ResourcePack {
             ModFile pixelmon = ModList.get().getModFileById("pixelmon").getFile();
             JsonObject english = read(pixelmon.findResource("assets/pixelmon/lang/en_us.json"));
             JsonObject russian = read(pixelmon.findResource(ASSET_PATH));
-            JsonObject aliases = aliases(english, russian);
+            JsonObject aliases = aliases(english, russian, readBundled("item_fallback_ru.json"));
             if (aliases.size() == 0) return;
             byte[] translation = aliases.toString().getBytes(StandardCharsets.UTF_8);
             packs.addPackFinder((accept, factory) -> {
@@ -69,20 +70,39 @@ final class PixelmonRussianPack extends ResourcePack {
         }
     }
 
-    private static JsonObject aliases(JsonObject english, JsonObject russian) {
+    static JsonObject readBundled(String filename) {
+        String path = "/assets/mcaccessibility_pixelmon/lang/" + filename;
+        try (InputStream input = PixelmonRussianPack.class.getResourceAsStream(path)) {
+            if (input != null) {
+                try (Reader reader = new InputStreamReader(input, StandardCharsets.UTF_8)) {
+                    return new JsonParser().parse(reader).getAsJsonObject();
+                }
+            }
+        } catch (IOException | RuntimeException error) {
+            LogManager.getLogger(PixelmonAccess.ID).warn("Could not load {}", path, error);
+        }
+        return new JsonObject();
+    }
+
+    private static JsonObject aliases(JsonObject english, JsonObject russian, JsonObject fallback) {
         JsonObject aliases = new JsonObject();
         for (Map.Entry<String, JsonElement> entry : english.entrySet()) {
             String key = entry.getKey();
             Matcher prefix = NAMESPACED_KEY.matcher(key);
-            if (russian.has(key) || !prefix.find()) continue;
+            if (!prefix.find()) continue;
+            String source = entry.getValue().getAsString();
+            if (russian.has(key) && !russian.get(key).getAsString().equals(source)) continue;
             JsonElement old = russian.get(prefix.group(1) + "." + key.substring(prefix.end()));
-            if (old == null || !old.isJsonPrimitive() || !old.getAsJsonPrimitive().isString()) continue;
-            String translation = old.getAsString();
-            if (!translation.trim().isEmpty() && matchingPlaceholders(entry.getValue().getAsString(), translation)) {
-                aliases.addProperty(key, translation);
-            }
+            if (validTranslation(source, old)) aliases.add(key, old);
+            else if (!russian.has(key) && validTranslation(source, fallback.get(key))) aliases.add(key, fallback.get(key));
         }
         return aliases;
+    }
+
+    private static boolean validTranslation(String source, JsonElement candidate) {
+        if (candidate == null || !candidate.isJsonPrimitive() || !candidate.getAsJsonPrimitive().isString()) return false;
+        String translation = candidate.getAsString();
+        return !translation.trim().isEmpty() && !source.equals(translation) && matchingPlaceholders(source, translation);
     }
 
     private static boolean matchingPlaceholders(String source, String translation) {

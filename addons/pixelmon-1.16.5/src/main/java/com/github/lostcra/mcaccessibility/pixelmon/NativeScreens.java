@@ -11,6 +11,8 @@ import com.pixelmonmod.pixelmon.battles.attacks.ImmutableAttack;
 import com.pixelmonmod.pixelmon.battles.attacks.Attack;
 import com.pixelmonmod.pixelmon.battles.attacks.ZMove;
 import com.pixelmonmod.pixelmon.client.ClientProxy;
+import com.pixelmonmod.pixelmon.api.dialogue.Dialogue;
+import com.pixelmonmod.pixelmon.client.gui.custom.dialogue.DialogueScreen;
 import com.pixelmonmod.pixelmon.client.gui.ItemDropsScreen;
 import com.pixelmonmod.pixelmon.api.storage.PokemonStorage;
 import com.pixelmonmod.pixelmon.api.storage.StoragePosition;
@@ -36,6 +38,8 @@ import com.pixelmonmod.pixelmon.items.ReviveItem;
 import com.pixelmonmod.pixelmon.enums.technicalmoves.ITechnicalMove;
 import com.pixelmonmod.pixelmon.client.gui.npc.AbstractShopScreen;
 import com.pixelmonmod.pixelmon.client.gui.pc.PCScreen;
+import com.pixelmonmod.pixelmon.api.storage.PCStorage;
+import com.pixelmonmod.pixelmon.client.storage.ClientStorageManager;
 import com.pixelmonmod.pixelmon.client.gui.pc.PokemonScreen;
 import com.pixelmonmod.pixelmon.client.gui.pokechecker.PokeCheckerScreen;
 import com.pixelmonmod.pixelmon.client.gui.pokechecker.PokeCheckerMovesScreen;
@@ -52,7 +56,6 @@ import com.pixelmonmod.pixelmon.client.gui.starter.StarterScreenPhase;
 import com.pixelmonmod.pixelmon.client.gui.widgets.SWSHButton;
 import com.pixelmonmod.pixelmon.client.gui.widgets.ImageButton;
 import com.pixelmonmod.pixelmon.client.gui.widgets.PixelmonWidget;
-import com.pixelmonmod.pixelmon.client.storage.ClientStorageManager;
 import com.pixelmonmod.pixelmon.config.starter.Starter;
 import com.pixelmonmod.pixelmon.config.starter.StarterList;
 import com.pixelmonmod.pixelmon.battles.raids.RaidData;
@@ -82,15 +85,30 @@ import org.apache.commons.lang3.tuple.Pair;
 import org.lwjgl.glfw.GLFW;
 
 final class NativeScreens {
+    private static final int PC_BOX_SLOTS = 30;
+    private static final int PC_PARTY_SLOTS = 6;
+
     private Screen screen;
     private Target selection;
-    private String battleMessage;
+    private List<String> battleLog = Collections.emptyList();
+    private BattleLogElement logOwner;
+    private String pcInput;
+    private TextFieldWidget pcField;
     private BattleMode battleMode;
     private String moveReplacementPrompt;
+    private static String dialogueText(Dialogue dialogue) {
+        List<String> lines = new ArrayList<>();
+        if (dialogue.name != null && !dialogue.name.isEmpty()) lines.add(NpcRussian.translate(dialogue.name));
+        lines.add(NpcRussian.translate(dialogue.getText()));
+        dialogue.choices.forEach(choice -> lines.add(NpcRussian.translate(choice.text)));
+        return String.join(". ", lines);
+    }
+
     private String battleStatus;
     private long battleStatusChecked;
     private final ShopNavigation shop = new ShopNavigation();
     private String shopDialogue;
+    private Dialogue npcDialogue;
 
     static boolean supports(Screen screen) {
         return screen != null && screen.getClass().getName().startsWith("com.pixelmonmod.");
@@ -100,29 +118,45 @@ final class NativeScreens {
         if (next != screen) {
             screen = next;
             selection = null;
-            battleMessage = null;
+            battleLog = Collections.emptyList();
+            logOwner = null;
+            pcInput = null;
+            pcField = null;
             battleMode = null;
             moveReplacementPrompt = null;
             battleStatus = null;
             battleStatusChecked = 0;
             shop.reset();
             shopDialogue = null;
+            npcDialogue = null;
             if (next instanceof PokeCheckerScreen) {
                 PixelmonText.say(cardPage((PokeCheckerScreen) next), true);
             } else if (next instanceof ItemDropsScreen) {
                 PixelmonText.say(lootSummary((ItemDropsScreen) next), true);
+            } else if (next instanceof PCScreen) {
+                PixelmonText.say(pcHeading((PCScreen) next) + ". " + PixelmonText.tr("pc.help"), true);
             } else if (supports(next)) {
                 PixelmonText.say(next instanceof BattleScreen
                         ? title(next) + ". " + PixelmonText.tr("battle.health.help") : title(next), true);
             }
         }
+        if (screen instanceof DialogueScreen) {
+            Dialogue dialogue = get(Fields.NPC_DIALOGUE, screen);
+            if (dialogue != null && dialogue != npcDialogue && PixelmonText.enabled()) {
+                PixelmonText.say(dialogueText(dialogue), true);
+            }
+            npcDialogue = dialogue;
+        }
         if (screen instanceof AbstractShopScreen) {
+            NpcRussian.translateShop();
             String dialogue = shop.dialogue((AbstractShopScreen) screen);
             if (dialogue != null && !dialogue.isEmpty() && !dialogue.equals(shopDialogue)) PixelmonText.say(dialogue, false);
             shopDialogue = dialogue;
         }
+        if (screen instanceof PCScreen && PixelmonText.enabled()) readPcInput((PCScreen) screen);
         if (!(screen instanceof BattleScreen) || !PixelmonText.enabled()) return;
         BattleScreen battle = (BattleScreen) screen;
+        readBattleLog(battle);
         BattleMode mode = battle.bm == null ? null : battle.bm.getMode();
         if (isMoveReplacement(mode)) {
             String prompt = moveReplacementPrompt(battle.bm);
@@ -140,16 +174,79 @@ final class NativeScreens {
             selection = null;
             battleStatus = battleStatus(battle);
             battleStatusChecked = now;
-            PixelmonText.say(summary(), false);
+            String state = mode == BattleMode.CHOOSE_TARGETS ? PixelmonText.tr("battle.choose_target")
+                    : mode == BattleMode.APPLY_TO_POKEMON && battle.bm.itemToUse != null
+                            ? PixelmonText.tr("battle.choose_recipient", PixelmonText.item(battle.bm.itemToUse.getItemStack())) : "";
+            PixelmonText.say(state.isEmpty() ? battleStatus : state + ". " + battleStatus, false);
         } else if (now - battleStatusChecked >= 1_000_000_000L) {
             battleStatusChecked = now;
             String status = battleStatus(battle);
             if (!status.equals(battleStatus)) PixelmonText.say(status, false);
             battleStatus = status;
         }
-        String message = battle.battleLog == null ? null : get(Fields.BATTLE_MESSAGE, battle.battleLog);
-        if (message != null && !message.equals(battleMessage)) PixelmonText.say(message, false);
-        battleMessage = message;
+    }
+
+    private void readBattleLog(BattleScreen battle) {
+        BattleLogElement owner = battle.battleLog;
+        if (owner == null) return;
+        if (owner != logOwner) {
+            logOwner = owner;
+            battleLog = Collections.emptyList();
+        }
+        List<String> latest = new ArrayList<>(list(Fields.BATTLE_LOG, owner));
+        int added = latest.size();
+        // Pixelmon prepends log entries and drops the oldest ones after 100 lines.
+        // Match retained entries by identity so repeated combat lines still get read.
+        for (int i = 0; i < latest.size() && !battleLog.isEmpty(); i++) {
+            int overlap = latest.size() - i;
+            if (overlap > battleLog.size()) continue;
+            boolean retained = true;
+            for (int j = 0; j < overlap; j++) {
+                if (latest.get(i + j) != battleLog.get(j)) {
+                    retained = false;
+                    break;
+                }
+            }
+            if (retained) {
+                added = i;
+                break;
+            }
+        }
+        if (added == 0) return;
+        List<String> spoken = new ArrayList<>(latest.subList(0, added));
+        Collections.reverse(spoken);
+        battleLog = latest;
+        PixelmonText.say(battleLogText(spoken), false);
+    }
+
+    private static String battleLogText(List<String> lines) {
+        StringBuilder text = new StringBuilder();
+        for (String line : lines) {
+            line = line.trim();
+            if (line.isEmpty()) continue;
+            if (text.length() > 0) {
+                char last = text.charAt(text.length() - 1);
+                text.append(last == '.' || last == '!' || last == '?' ? " " : ". ");
+            }
+            text.append(line);
+        }
+        return text.toString();
+    }
+
+    private void readPcInput(PCScreen current) {
+        TextFieldWidget search = get(Fields.PC_SEARCH, current);
+        TextFieldWidget rename = get(Fields.PC_RENAME, current);
+        TextFieldWidget field = search != null && search.isFocused() ? search
+                : rename != null && rename.isFocused() ? rename : null;
+        if (field == null && pcField != null) {
+            selection = null;
+            PixelmonText.say(pcHeading(current), true);
+        } else if (field != null && (field != pcField || !Objects.equals(pcInput, field.getValue()))) {
+            pcInput = field.getValue();
+            String label = PixelmonText.tr(field == search ? "pc.search" : "pc.rename");
+            PixelmonText.say(label + (pcInput.isEmpty() ? "" : ". " + pcInput), true);
+        }
+        pcField = field;
     }
 
     boolean key(Screen current, int key, int modifiers) {
@@ -160,8 +257,38 @@ final class NativeScreens {
             PixelmonText.say(summary(), true);
             return true;
         }
+        if (current instanceof PCScreen) {
+            PCScreen pc = (PCScreen) current;
+            if (focusedField(Fields.PC_SEARCH, current) || focusedField(Fields.PC_RENAME, current)) {
+                if (key == GLFW.GLFW_KEY_KP_ENTER) {
+                    pc.keyPressed(GLFW.GLFW_KEY_ENTER, 0, modifiers);
+                    return true;
+                }
+                return false;
+            }
+            if (current.getFocused() instanceof TextFieldWidget) current.setFocused(null);
+            if ((modifiers & command) == 0 && pcKey(pc, key, modifiers)) return true;
+        }
         if (current.getFocused() instanceof TextFieldWidget) return false;
+        if (current instanceof DialogueScreen && (modifiers & command) == 0) {
+            if (key == GLFW.GLFW_KEY_R && npcDialogue != null) {
+                PixelmonText.say(dialogueText(npcDialogue), true);
+                return true;
+            }
+            if ((key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER)
+                    && npcDialogue != null && npcDialogue.choices.isEmpty()) {
+                ((DialogueScreen) current).next();
+                return true;
+            }
+        }
         if (current instanceof AbstractShopScreen && (modifiers & command) == 0) return shop.key((AbstractShopScreen) current, key);
+        if (current instanceof BattleScreen && key == GLFW.GLFW_KEY_L && (modifiers & command) == 0) {
+            readBattleLog((BattleScreen) current);
+            List<String> history = new ArrayList<>(battleLog.subList(0, Math.min(8, battleLog.size())));
+            Collections.reverse(history);
+            PixelmonText.say(history.isEmpty() ? PixelmonText.tr("battle.log.empty") : battleLogText(history), true);
+            return true;
+        }
         if (current instanceof BattleScreen && key == GLFW.GLFW_KEY_H && (modifiers & command) == 0) {
             PixelmonText.say(readBattleHealth((BattleScreen) current), true);
             return true;
@@ -179,8 +306,6 @@ final class NativeScreens {
             }
             if (card instanceof PokeCheckerTMsScreen && moveLearnable((PokeCheckerTMsScreen) card, key)) return true;
         }
-        if (current instanceof PCScreen && (focusedField(Fields.PC_SEARCH, current)
-                || focusedField(Fields.PC_RENAME, current))) return false;
         if (isStarterIntro(current) && (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_SPACE)) {
             current.mouseClicked(current.width / 2.0, current.height / 2.0, 0);
             PixelmonText.say(summary(), true);
@@ -188,7 +313,7 @@ final class NativeScreens {
         }
         if (key != GLFW.GLFW_KEY_TAB && key != GLFW.GLFW_KEY_LEFT && key != GLFW.GLFW_KEY_RIGHT
                 && key != GLFW.GLFW_KEY_UP && key != GLFW.GLFW_KEY_DOWN && key != GLFW.GLFW_KEY_ENTER
-                && !(current instanceof ItemDropsScreen && key == GLFW.GLFW_KEY_KP_ENTER)
+                && key != GLFW.GLFW_KEY_KP_ENTER
                 && key != GLFW.GLFW_KEY_SPACE && key != GLFW.GLFW_KEY_R
                 && key != GLFW.GLFW_KEY_PAGE_UP && key != GLFW.GLFW_KEY_PAGE_DOWN) return false;
         List<Target> targets = targets(current);
@@ -197,6 +322,7 @@ final class NativeScreens {
                 BattleScreen battle = (BattleScreen) current;
                 if (battle.battleLog != null && battle.bm != null && battle.bm.hasMoreMessages()) {
                     battle.battleLog.acknowledge();
+                    readBattleLog(battle);
                     return true;
                 }
             }
@@ -232,7 +358,8 @@ final class NativeScreens {
             case GLFW.GLFW_KEY_SPACE:
                 if (focused == null) return false;
                 if (current instanceof PCScreen && focused.id.startsWith("pc.slot.")) {
-                    readTarget(current, focused);
+                    if (key == GLFW.GLFW_KEY_SPACE) readTarget(current, focused);
+                    else pcMove((PCScreen) current, focused);
                 } else {
                     activate(current, focused);
                 }
@@ -277,7 +404,7 @@ final class NativeScreens {
         }
         if (current instanceof PCScreen && target.id.startsWith("page.")) {
             selection = null;
-            PixelmonText.say(summary(), true);
+            PixelmonText.say(pcHeading((PCScreen) current), true);
             return;
         }
         List<Target> next = targets(current);
@@ -428,8 +555,7 @@ final class NativeScreens {
         } else if (screen instanceof AbstractShopScreen) {
             PixelmonText.add(lines, shop.summary((AbstractShopScreen) screen));
         } else if (screen instanceof PCScreen) {
-            Integer box = get(Fields.PC_BOX, screen);
-            if (box != null) PixelmonText.add(lines, PixelmonText.tr("pc.box", box + 1));
+            PixelmonText.add(lines, pcHeading((PCScreen) screen));
         } else if (screen instanceof RaidStartScreen) {
             RaidData raid = get(Fields.RAID_DATA, screen);
             if (raid != null && raid.getSpecies() != null) {
@@ -650,16 +776,85 @@ final class NativeScreens {
                 PixelmonText.tr("learn_move.skip", pending.attack.getMove().getLocalizedName())));
     }
 
+    private boolean pcKey(PCScreen current, int key, int modifiers) {
+        if (key == GLFW.GLFW_KEY_F || key == GLFW.GLFW_KEY_F2) {
+            int binding = (key == GLFW.GLFW_KEY_F ? ClientProxy.pcSearchKeyBind : ClientProxy.pcRenameKeyBind).getKey().getValue();
+            current.keyPressed(binding, 0, 0);
+            readPcInput(current);
+            return true;
+        }
+        if (key == GLFW.GLFW_KEY_ESCAPE && get(Fields.PC_HELD, current) != null) {
+            set(Fields.PC_SELECTED, current, null);
+            set(Fields.PC_HELD, current, null);
+            PixelmonText.say(PixelmonText.tr("pc.cancel_move"), true);
+            return true;
+        }
+        if (key != GLFW.GLFW_KEY_TAB && key != GLFW.GLFW_KEY_I) return false;
+        List<Target> controls = targets(current);
+        if (controls.size() < PC_BOX_SLOTS + PC_PARTY_SLOTS) return false;
+        Target focused = currentTarget(controls);
+        if (key == GLFW.GLFW_KEY_I) {
+            if (focused == null || !focused.id.startsWith("pc.slot.")) return true;
+            StoragePosition pos = current.getPosAt(focused.centerX(), focused.centerY());
+            Pokemon pokemon = current.getSlotAt(focused.centerX(), focused.centerY());
+            PokemonStorage storage = pos == null ? null : pos.box < 0 ? ClientStorageManager.party : ClientStorageManager.openPC;
+            if (pokemon != null && pokemon.getPosition() != null && storage != null) {
+                Minecraft.getInstance().setScreen(new PokeCheckerScreen(storage, pokemon.getPosition(), current));
+            } else PixelmonText.say(PixelmonText.tr("pc.empty_slot"), true);
+            return true;
+        }
+        List<Target> sections = new ArrayList<>();
+        sections.add(controls.get(0));
+        sections.add(controls.get(PC_BOX_SLOTS));
+        if (controls.size() > PC_BOX_SLOTS + PC_PARTY_SLOTS) sections.add(controls.get(PC_BOX_SLOTS + PC_PARTY_SLOTS));
+        int section = focused == null ? -1 : focused.id.startsWith("pc.slot.")
+                ? (controls.indexOf(focused) < PC_BOX_SLOTS ? 0 : 1) : 2;
+        int direction = (modifiers & GLFW.GLFW_MOD_SHIFT) == 0 ? 1 : -1;
+        int next = section < 0 ? (direction > 0 ? 0 : sections.size() - 1) : Math.floorMod(section + direction, sections.size());
+        focus(sections.get(next));
+        return true;
+    }
+
+    private void pcMove(PCScreen current, Target focused) {
+        Pokemon before = get(Fields.PC_HELD, current);
+        Pokemon destination = current.getSlotAt(focused.centerX(), focused.centerY());
+        current.mouseClicked(focused.centerX(), focused.centerY(), 0);
+        current.mouseReleased(focused.centerX(), focused.centerY(), 0);
+        Pokemon held = get(Fields.PC_HELD, current);
+        Target updated = currentTarget(targets(current));
+        if (updated != null) selection = updated;
+        if (held != null) {
+            PixelmonText.say(PixelmonText.tr(held == before ? "pc.cannot_move" : "pc.picked", PixelmonText.pokemon(held, false)), true);
+        } else if (before != null) {
+            Pokemon moved = current.getSlotAt(focused.centerX(), focused.centerY());
+            String key = moved != before ? "pc.cancel_move" : destination == null ? "pc.placed" : "pc.swapped";
+            PixelmonText.say(PixelmonText.tr(key, PixelmonText.pokemon(before, false)), true);
+        } else readTarget(current, focused);
+    }
+
+    private static String pcHeading(PCScreen current) {
+        Integer box = get(Fields.PC_BOX, current);
+        PCStorage storage = get(Fields.PC_STORAGE, current);
+        if (box == null || storage == null) return PixelmonText.tr("pc.title");
+        if (storage == PCScreen.search) {
+            TextFieldWidget search = get(Fields.PC_SEARCH, current);
+            return PixelmonText.tr("pc.results", box + 1, Math.max(1, storage.getBoxCount()), search == null ? "" : search.getValue());
+        }
+        Button boxButton = get(Fields.PC_NAME_BUTTON, current);
+        String label = boxButton == null ? "" : boxButton.getMessage().getString();
+        return PixelmonText.tr("pc.location", box + 1, storage.getBoxCount(), label);
+    }
+
     private void pcTargets(PCScreen current, List<Target> result) {
         Integer left = get(Fields.PC_LEFT, current);
         Integer top = get(Fields.PC_TOP, current);
         Integer footerLeft = get(Fields.PC_FOOTER_LEFT, current);
         Integer footerTop = get(Fields.PC_FOOTER_TOP, current);
         if (left == null || top == null || footerLeft == null || footerTop == null) return;
-        for (int i = 0; i < 30; i++) {
+        for (int i = 0; i < PC_BOX_SLOTS; i++) {
             pcSlot(current, result, i, left + i % 6 * 30, top + 5 + i / 6 * 28, false);
         }
-        for (int i = 0; i < 6; i++) {
+        for (int i = 0; i < PC_PARTY_SLOTS; i++) {
             pcSlot(current, result, i, footerLeft + i * 30, footerTop + 3, true);
         }
         addPcArrow(result, "page.1", get(Fields.PC_PREVIOUS, current), "page.previous");
@@ -669,7 +864,7 @@ final class NativeScreens {
     private void pcSlot(PCScreen current, List<Target> result, int i, int x, int y, boolean party) {
         Pokemon pokemon = current.getSlotAt(x + 15, y + 14);
         String label = PixelmonText.tr(party ? "party.slot" : "pc.slot", i + 1, PixelmonText.pokemon(pokemon, false));
-        result.add(new Target("pc.slot." + (party ? 30 + i : i), x, y, 30, 28, label));
+        result.add(new Target("pc.slot." + (party ? PC_BOX_SLOTS + i : i), x, y, 30, 28, label));
     }
 
     private void addPcArrow(List<Target> result, String id, Button button, String key) {
@@ -947,6 +1142,8 @@ final class NativeScreens {
         private static final Field[] MENU_BOUNDS = {MENU_X, MENU_Y, field(PixelmonWidget.class, "width"), MENU_HEIGHT};
         private static final Field MENU_REUSE = field(BattleMenuElement.class, "reuseElement");
         private static final Field REUSE_MESSAGE = field(MenuReuseElement.class, "message");
+        private static final Field NPC_DIALOGUE = field(DialogueScreen.class, "currentDialogue");
+        private static final Field BATTLE_LOG = field(BattleLogElement.class, "messageLog");
         private static final Field BATTLE_MESSAGE = field(BattleLogElement.class, "activeMessage");
         private static final Field SUMMARY_POKEMON = field(PokeCheckerScreen.class, "pokemon");
         private static final Field SUMMARY_STORAGE = field(PokeCheckerScreen.class, "storage");
@@ -959,6 +1156,10 @@ final class NativeScreens {
         private static final Field TM_SCROLL = field(PokeCheckerTMsScreen.class, "scrollPos");
         private static final Field TM_EGG_MOVES = field(PokeCheckerTMsScreen.class, "eggMoves");
         private static final Field RIBBON = field(RibbonButton.class, "ribbon");
+        private static final Field PC_STORAGE = field(PokemonScreen.class, "storage");
+        private static final Field PC_HELD = field(PokemonScreen.class, "selectedPokemon");
+        private static final Field PC_SELECTED = field(PokemonScreen.class, "selected");
+        private static final Field PC_NAME_BUTTON = field(PCScreen.class, "boxButton");
         private static final Field PC_BOX = field(PokemonScreen.class, "boxNumber");
         private static final Field PC_LEFT = field(PokemonScreen.class, "pcLeft");
         private static final Field PC_TOP = field(PokemonScreen.class, "pcTop");

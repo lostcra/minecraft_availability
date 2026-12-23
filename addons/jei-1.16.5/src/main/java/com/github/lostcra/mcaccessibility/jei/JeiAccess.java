@@ -24,6 +24,7 @@ import mezz.jei.gui.overlay.IngredientGridWithNavigation;
 import mezz.jei.gui.overlay.IngredientListOverlay;
 import mezz.jei.gui.recipes.IRecipeGuiLogic;
 import mezz.jei.gui.recipes.RecipeLayout;
+import mezz.jei.gui.recipes.RecipeTransferButton;
 import mezz.jei.gui.recipes.RecipesGui;
 import mezz.jei.input.IPaged;
 import mezz.jei.render.IngredientListBatchRenderer;
@@ -203,55 +204,92 @@ public final class JeiAccess implements IModPlugin {
             if (!ForgeSpeech.screenNarrationEnabled() || runtime == null || !(screen instanceof RecipesGui)) return false;
             IRecipeGuiLogic logic = JeiFields.get(LOGIC, screen);
             if (logic == null || runtime.getIngredientListOverlay().hasKeyboardFocus()) return false;
+            boolean shift = (modifiers & GLFW.GLFW_MOD_SHIFT) != 0;
             switch (key) {
-                case GLFW.GLFW_KEY_PAGE_UP: logic.previousPage(); return true;
-                case GLFW.GLFW_KEY_PAGE_DOWN: logic.nextPage(); return true;
-                case GLFW.GLFW_KEY_TAB:
-                    if ((modifiers & GLFW.GLFW_MOD_SHIFT) != 0) logic.previousRecipeCategory();
-                    else logic.nextRecipeCategory();
+                case GLFW.GLFW_KEY_PAGE_UP:
+                case GLFW.GLFW_KEY_PAGE_DOWN:
+                    if (key == GLFW.GLFW_KEY_PAGE_UP) logic.previousPage(); else logic.nextPage();
+                    readPage(screen, false);
                     return true;
-                case GLFW.GLFW_KEY_LEFT: logic.previousRecipeCategory(); return true;
-                case GLFW.GLFW_KEY_RIGHT: logic.nextRecipeCategory(); return true;
+                case GLFW.GLFW_KEY_TAB:
+                    if (shift) logic.previousRecipeCategory(); else logic.nextRecipeCategory();
+                    readPage(screen, false);
+                    return true;
                 case GLFW.GLFW_KEY_BACKSPACE: ((RecipesGui) screen).back(); return true;
                 default: break;
             }
             List<RecipeLayout<?>> recipes = layouts(screen);
             if (recipes.isEmpty()) return false;
             selectedRecipe = Math.min(selectedRecipe, recipes.size() - 1);
-            int step = key == GLFW.GLFW_KEY_UP ? -1 : key == GLFW.GLFW_KEY_DOWN ? 1 : 0;
-            if (step != 0 && (modifiers & GLFW.GLFW_MOD_SHIFT) == 0) {
-                selectedRecipe = Math.floorMod(selectedRecipe + step, recipes.size());
+            int vertical = key == GLFW.GLFW_KEY_UP ? -1 : key == GLFW.GLFW_KEY_DOWN ? 1 : 0;
+            if (vertical != 0 && !shift) {
+                selectedRecipe = Math.floorMod(selectedRecipe + vertical, recipes.size());
                 selectedIngredient = -1;
                 ForgeSpeech.speak(recipe(recipes.get(selectedRecipe), selectedRecipe + 1));
                 return true;
             }
-            List<Object> ingredients = new ArrayList<>();
+            RecipeLayout<?> layout = recipes.get(selectedRecipe);
+            RecipeTransferButton transfer = layout.getRecipeTransferButton();
+            List<RecipePart> parts = new ArrayList<>();
             for (IIngredientType<?> type : runtime.getIngredientManager().getRegisteredIngredientTypes()) {
-                recipes.get(selectedRecipe).getIngredientsGroup(type).getGuiIngredients().entrySet().stream()
-                        .sorted(Map.Entry.comparingByKey()).map(entry -> entry.getValue().getDisplayedIngredient())
-                        .filter(java.util.Objects::nonNull).forEach(ingredients::add);
+                layout.getIngredientsGroup(type).getGuiIngredients().entrySet().stream()
+                        .sorted(Map.Entry.comparingByKey()).forEach(entry -> {
+                            IGuiIngredient<?> slot = entry.getValue();
+                            if (slot.getDisplayedIngredient() != null) {
+                                parts.add(new RecipePart(slot.getDisplayedIngredient(), entry.getKey() + 1, slot.isInput()));
+                            }
+                        });
             }
-            if (step != 0) {
-                if (!ingredients.isEmpty()) {
-                    int from = selectedIngredient >= 0 ? selectedIngredient : step > 0 ? -1 : 0;
-                    selectedIngredient = Math.floorMod(from + step, ingredients.size());
-                    ForgeSpeech.speak(tr("slot", selectedIngredient + 1, name(ingredients.get(selectedIngredient), false)));
+            boolean enter = key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER;
+            if (key == GLFW.GLFW_KEY_T || (enter && selectedIngredient == parts.size())) {
+                if (transfer == null || !transfer.visible || !transfer.active) ForgeSpeech.speak(tr("transfer_unavailable"));
+                else {
+                    transfer.onRelease(transfer.x + transfer.getWidth() / 2.0, transfer.y + transfer.getHeight() / 2.0);
+                    ForgeSpeech.speak(Minecraft.getInstance().screen != screen ? tr("transferred") : tr("transfer_unavailable"));
                 }
                 return true;
             }
-            if (selectedIngredient >= 0 && selectedIngredient < ingredients.size()) {
-                Object ingredient = ingredients.get(selectedIngredient);
-                if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
-                    open(ingredient, IFocus.Mode.OUTPUT, true);
+            int step = key == GLFW.GLFW_KEY_LEFT ? -1 : key == GLFW.GLFW_KEY_RIGHT ? 1 : vertical;
+            if (step != 0) {
+                int from = selectedIngredient >= 0 ? selectedIngredient : step > 0 ? -1 : 0;
+                selectedIngredient = Math.floorMod(from + step, parts.size() + 1);
+                ForgeSpeech.speak(selectedIngredient == parts.size() ? transferLabel(transfer) : parts.get(selectedIngredient).label());
+                return true;
+            }
+            if (selectedIngredient >= 0 && selectedIngredient < parts.size()) {
+                RecipePart part = parts.get(selectedIngredient);
+                if (enter) {
+                    open(part.ingredient, IFocus.Mode.OUTPUT, true);
                     return true;
                 }
-                if (ingredientKey(ingredient, key, true)) return true;
+                if (ingredientKey(part.ingredient, key, true)) return true;
             }
             if (key == GLFW.GLFW_KEY_R) {
-                speakPage(screen, recipes, true);
+                if (selectedIngredient == parts.size()) ForgeSpeech.speak(transferLabel(transfer));
+                else speakPage(screen, recipes, true);
                 return true;
             }
             return false;
+        }
+
+        private static String transferLabel(RecipeTransferButton button) {
+            return button != null && button.visible && button.active ? tr("transfer") : tr("transfer_unavailable");
+        }
+
+        private static final class RecipePart {
+            private final Object ingredient;
+            private final int slot;
+            private final boolean input;
+
+            private RecipePart(Object ingredient, int slot, boolean input) {
+                this.ingredient = ingredient;
+                this.slot = slot;
+                this.input = input;
+            }
+
+            private String label() {
+                return tr(input ? "input" : "output", tr("slot", slot, name(ingredient, false)));
+            }
         }
 
         @Override public void update(Screen screen) {
@@ -263,14 +301,18 @@ public final class JeiAccess implements IModPlugin {
             List<RecipeLayout<?>> recipes = layouts(screen);
             String page = recipeHeading(screen);
             if (lastScreen != screen || !lastLayouts.equals(recipes) || !page.equals(lastRecipePage)) {
-                boolean opened = lastScreen != screen;
-                lastRecipePage = page;
-                lastScreen = screen;
-                lastLayouts = new ArrayList<>(recipes);
-                selectedRecipe = 0;
-                selectedIngredient = -1;
-                speakPage(screen, recipes, opened);
+                readPage(screen, lastScreen != screen);
             }
+        }
+
+        private void readPage(Screen screen, boolean opened) {
+            List<RecipeLayout<?>> recipes = layouts(screen);
+            lastRecipePage = recipeHeading(screen);
+            lastScreen = screen;
+            lastLayouts = new ArrayList<>(recipes);
+            selectedRecipe = 0;
+            selectedIngredient = -1;
+            speakPage(screen, recipes, opened);
         }
 
         private static List<RecipeLayout<?>> layouts(Screen screen) {
@@ -287,7 +329,14 @@ public final class JeiAccess implements IModPlugin {
         private static void speakPage(Screen screen, List<RecipeLayout<?>> recipes, boolean hint) {
             List<String> lines = new ArrayList<>();
             lines.add(recipeHeading(screen));
-            for (int i = 0; i < recipes.size(); i++) lines.add(recipe(recipes.get(i), i + 1));
+            IRecipeGuiLogic logic = JeiFields.get(LOGIC, screen);
+            if (logic != null) {
+                List<String> stations = new ArrayList<>();
+                for (Object station : logic.getRecipeCatalysts()) stations.add(name(station, false));
+                if (!stations.isEmpty()) lines.add(tr("catalyst", String.join(", ", stations)));
+            }
+            if (!recipes.isEmpty()) lines.add(recipe(recipes.get(0), 1));
+            if (recipes.size() > 1) lines.add(tr("recipes_on_page", recipes.size()));
             if (hint) lines.add(tr("recipe_hint"));
             ForgeSpeech.speak(String.join(". ", lines));
         }

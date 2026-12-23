@@ -28,12 +28,10 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
 public final class AddonInstaller {
-    public static final String PIXELMON_URL =
-            "https://raw.githubusercontent.com/lostcra/minecraft_availability/98d23e4966535c92dc03a8b853de5d3700afcc70/1.16.5/minecraft_availability-pixelmon-1.16.5-1.0.0-dev.7.jar";
-
-    private static final String JEI_DOWNLOADS =
+    private static final String DOWNLOADS =
             "https://raw.githubusercontent.com/lostcra/minecraft_availability/refs/heads/codex/dev/addons/downloads/";
-    private static final String JEI_VERSION = "1.1.0-dev.1";
+    private static final String JEI_VERSION = "1.2.0-dev.1";
+    private static final String PIXELMON_VERSION = "1.1.0-dev.1";
 
     public enum Loader {
         FABRIC("fabric.mod.json"), FORGE("META-INF/mods.toml");
@@ -52,16 +50,23 @@ public final class AddonInstaller {
     }
 
     public static synchronized String install(Path gameDirectory, Loader loader, String input) throws IOException {
-        return install(gameDirectory, loader, input, false);
+        return install(gameDirectory, loader, input, null);
     }
 
     public static synchronized String installJei(Path gameDirectory, Loader loader) throws IOException {
         String minecraft = loader == Loader.FABRIC ? "26.3" : "1.16.5";
-        return install(gameDirectory, loader, JEI_DOWNLOADS +
-                "minecraft_availability-jei-" + minecraft + "-" + JEI_VERSION + ".jar", true);
+        return install(gameDirectory, loader, DOWNLOADS +
+                "minecraft_availability-jei-" + minecraft + "-" + JEI_VERSION + ".jar", "mcaccessibility_jei");
     }
 
-    private static String install(Path gameDirectory, Loader loader, String input, boolean updateJei) throws IOException {
+    public static synchronized String installPixelmon(Path gameDirectory) throws IOException {
+        return install(gameDirectory, Loader.FORGE, DOWNLOADS +
+                "minecraft_availability-pixelmon-1.16.5-" + PIXELMON_VERSION + ".jar", "mcaccessibility_pixelmon");
+    }
+
+    private static String install(Path gameDirectory, Loader loader, String input, String presetId) throws IOException {
+        boolean updatePreset = presetId != null;
+        Set<String> expected = Collections.singleton(presetId);
         String source = input.trim();
         if (source.isEmpty()) throw new IOException("Enter a JAR path or HTTPS URL");
         boolean remote = source.regionMatches(true, 0, "https://", 0, 8);
@@ -74,14 +79,14 @@ public final class AddonInstaller {
         Path stored = addons.resolve(filename);
         Path destination = mods.resolve(filename);
         if (Files.exists(destination)) {
-            if (updateJei && modIds(destination, loader).equals(Collections.singleton("mcaccessibility_jei"))) {
-                pruneJeiBackups(mods, loader);
+            if (updatePreset && modIds(destination, loader).equals(expected)) {
+                pruneBackups(mods, loader, expected);
                 return filename;
             }
             throw new FileAlreadyExistsException(filename);
         }
         boolean alreadyStored = file != null && Files.exists(stored) && Files.isSameFile(file, stored);
-        boolean reuseDownload = updateJei && Files.exists(stored);
+        boolean reuseDownload = updatePreset && Files.exists(stored);
         if (!alreadyStored && !reuseDownload && Files.exists(stored)) throw new FileAlreadyExistsException(stored.toString());
         Path staged = Files.createTempFile(addons, ".mcavailability-", ".part");
         try {
@@ -102,8 +107,8 @@ public final class AddonInstaller {
             }
             Set<String> ids = modIds(staged, loader);
             if (ids.isEmpty()) throw new IOException("Expected a mod JAR for " + loader);
-            if (updateJei && !ids.equals(Collections.singleton("mcaccessibility_jei"))) {
-                throw new IOException("Expected the JEI accessibility add-on");
+            if (updatePreset && !ids.equals(expected)) {
+                throw new IOException("Expected add-on " + presetId);
             }
             List<Path> previous = new ArrayList<>();
             try (Stream<Path> entries = Files.list(mods)) {
@@ -117,7 +122,7 @@ public final class AddonInstaller {
                         continue;
                     }
                     if (installed.stream().noneMatch(ids::contains)) continue;
-                    if (!updateJei || !installed.equals(ids)) throw new FileAlreadyExistsException(other.getFileName().toString());
+                    if (!updatePreset || !installed.equals(ids)) throw new FileAlreadyExistsException(other.getFileName().toString());
                     previous.add(other);
                 }
             }
@@ -149,20 +154,20 @@ public final class AddonInstaller {
             } finally {
                 Files.deleteIfExists(active);
             }
-            if (updateJei) pruneJeiBackups(mods, loader);
+            if (updatePreset) pruneBackups(mods, loader, expected);
             return filename;
         } finally {
             Files.deleteIfExists(staged);
         }
     }
 
-    private static void pruneJeiBackups(Path mods, Loader loader) {
+    private static void pruneBackups(Path mods, Loader loader, Set<String> expected) {
         try (Stream<Path> entries = Files.list(mods)) {
             List<Path> backups = entries.filter(Files::isRegularFile)
                     .filter(path -> path.getFileName().toString().endsWith(".jar.disabled"))
                     .filter(path -> {
                         try {
-                            return modIds(path, loader).equals(Collections.singleton("mcaccessibility_jei"));
+                            return modIds(path, loader).equals(expected);
                         } catch (IOException | RuntimeException ignored) {
                             return false;
                         }

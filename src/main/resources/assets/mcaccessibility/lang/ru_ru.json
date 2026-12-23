@@ -1,4 +1,8 @@
 {
+  "mcaccessibility.jei.recipes_on_page": "Рецептов на странице: %s.",
+  "mcaccessibility.jei.transferred": "Ингредиенты перенесены в сетку крафта.",
+  "mcaccessibility.jei.transfer_unavailable": "Перенос рецепта недоступен. Проверьте рабочий блок и наличие ингредиентов.",
+  "mcaccessibility.jei.transfer": "Заполнить сетку крафта. Нажмите Enter, чтобы перенести ингредиенты.",
   "mcaccessibility.jei.search": "Поиск JEI",
   "mcaccessibility.jei.search_hint": "Поиск JEI. Введите запрос. Enter применяет поиск, Escape отменяет.",
   "mcaccessibility.jei.search_results": "Поиск JEI. Найдено: %s.",
@@ -8,7 +12,7 @@
   "mcaccessibility.jei.bookmark_added": "Добавлено в закладки JEI. %s",
   "mcaccessibility.jei.bookmark_removed": "Удалено из закладок JEI. %s",
   "mcaccessibility.jei.inventory_hint": "F — поиск. Page Up и Page Down — смена страницы.",
-  "mcaccessibility.jei.recipe_hint": "Tab и Shift Tab — смена категории. Page Up и Page Down — смена страницы. Стрелки вверх и вниз — выбор рецепта. Shift со стрелками вверх и вниз — выбор ингредиента.",
+  "mcaccessibility.jei.recipe_hint": "Tab и Shift Tab переключают рабочий блок или категорию. Page Up и Page Down меняют страницу. Стрелки вверх и вниз выбирают рецепт. Стрелки влево и вправо выбирают ингредиент, результат или кнопку переноса. Enter активирует выбранный элемент.",
   "mcaccessibility.jei.items": "Предметы JEI",
   "mcaccessibility.jei.page": "Предметы JEI. Страница %s из %s",
   "mcaccessibility.jei.empty": "По запросу JEI ничего не найдено",

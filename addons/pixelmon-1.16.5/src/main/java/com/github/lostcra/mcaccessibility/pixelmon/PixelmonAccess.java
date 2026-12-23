@@ -18,7 +18,11 @@ import net.minecraftforge.fml.ModLoadingContext;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.network.FMLNetworkConstants;
 import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.ClientChatReceivedEvent;
 import net.minecraftforge.event.entity.EntityJoinWorldEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
+import net.minecraft.util.text.ChatType;
+import net.minecraft.util.text.StringTextComponent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import org.apache.commons.lang3.tuple.Pair;
 import org.lwjgl.glfw.GLFW;
@@ -39,6 +43,16 @@ public final class PixelmonAccess {
                 PixelmonText.say(PixelmonText.pokemonProfile(pokemon), false);
                 break;
             }
+        }
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGH)
+    public static void onNpcChat(ClientChatReceivedEvent event) {
+        if (event.getType() == ChatType.CHAT && !new java.util.UUID(0, 0).equals(event.getSenderUUID())) return;
+        String original = event.getMessage().getString();
+        String translated = NpcRussian.translate(original);
+        if (!original.equals(translated)) {
+            event.setMessage(new StringTextComponent(translated).setStyle(event.getMessage().getStyle()));
         }
     }
 

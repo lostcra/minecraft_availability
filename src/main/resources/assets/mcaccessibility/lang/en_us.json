@@ -1,4 +1,8 @@
 {
+  "mcaccessibility.jei.recipes_on_page": "%s recipes on this page.",
+  "mcaccessibility.jei.transferred": "Ingredients moved to the crafting grid.",
+  "mcaccessibility.jei.transfer_unavailable": "Recipe transfer is unavailable. Check the workstation and ingredients.",
+  "mcaccessibility.jei.transfer": "Fill the crafting grid. Press Enter to transfer the ingredients.",
   "mcaccessibility.jei.search": "JEI search",
   "mcaccessibility.jei.search_hint": "JEI search. Type your query and press Enter to apply, or Escape to cancel.",
   "mcaccessibility.jei.search_results": "JEI search. %s results.",
@@ -8,7 +12,7 @@
   "mcaccessibility.jei.bookmark_added": "Added to JEI bookmarks. %s",
   "mcaccessibility.jei.bookmark_removed": "Removed from JEI bookmarks. %s",
   "mcaccessibility.jei.inventory_hint": "F to search. Page Up or Page Down to change page.",
-  "mcaccessibility.jei.recipe_hint": "Tab and Shift Tab to change category. Page Up and Page Down to change page. Up and Down to select a recipe. Shift Up and Shift Down to select an ingredient.",
+  "mcaccessibility.jei.recipe_hint": "Tab and Shift Tab change the workstation or category. Page Up and Page Down change pages. Up and Down select a recipe. Left and Right select ingredients, the result, or the transfer button. Enter activates the selection.",
   "mcaccessibility.jei.items": "JEI items",
   "mcaccessibility.jei.page": "JEI items. Page %s of %s",
   "mcaccessibility.jei.empty": "No items match the current JEI search",

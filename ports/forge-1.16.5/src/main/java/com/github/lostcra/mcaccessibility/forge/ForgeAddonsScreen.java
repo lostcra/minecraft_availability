@@ -31,25 +31,30 @@ final class ForgeAddonsScreen extends Screen {
     protected void init() {
         int width = Math.min(310, this.width - 16);
         int left = (this.width - width) / 2;
-        pixelmon = addButton(new Button(left, 34, width, 20, text("addons.pixelmon"), button -> install(AddonInstaller.PIXELMON_URL, false)));
-        jei = addButton(new Button(left, 58, width, 20, text("addons.jei"), button -> install("", true)));
+        pixelmon = addButton(new Button(left, 34, width, 20, text("addons.pixelmon"), button -> install(AddonInstaller::installPixelmon)));
+        jei = addButton(new Button(left, 58, width, 20, text("addons.jei"), button -> install(game -> AddonInstaller.installJei(game, AddonInstaller.Loader.FORGE))));
         source = new TextFieldWidget(font, left, 82, width, 20, text("addons.source"));
         source.setMaxLength(2048);
         source.setValue(sourceValue);
         source.setResponder(value -> sourceValue = value);
         children.add(source);
-        install = addButton(new Button(left, 106, width, 20, text("addons.install"), button -> install(sourceValue, false)));
+        install = addButton(new Button(left, 106, width, 20, text("addons.install"), button -> installSource()));
         addButton(new Button(left, height - 27, width, 20, new TranslationTextComponent("gui.done"), button -> onClose()));
         pixelmon.active = jei.active = !busy;
         install.active = !busy;
     }
 
-    private void install(String value, boolean downloadJei) {
-        if (busy) return;
-        if (!downloadJei && value.trim().isEmpty()) {
+    private void installSource() {
+        String value = sourceValue;
+        if (value.trim().isEmpty()) {
             status(text("addons.source"));
             return;
         }
+        install(game -> AddonInstaller.install(game, AddonInstaller.Loader.FORGE, value));
+    }
+
+    private void install(Download download) {
+        if (busy) return;
         busy = true;
         pixelmon.active = jei.active = false;
         install.active = false;
@@ -57,8 +62,7 @@ final class ForgeAddonsScreen extends Screen {
         Path game = minecraft.gameDirectory.toPath();
         CompletableFuture.supplyAsync(() -> {
             try {
-                return downloadJei ? AddonInstaller.installJei(game, AddonInstaller.Loader.FORGE)
-                        : AddonInstaller.install(game, AddonInstaller.Loader.FORGE, value);
+                return download.install(game);
             } catch (IOException | RuntimeException error) {
                 throw new CompletionException(error);
             }
@@ -87,6 +91,11 @@ final class ForgeAddonsScreen extends Screen {
     @Override
     public void onClose() {
         minecraft.setScreen(parent);
+    }
+
+    @FunctionalInterface
+    private interface Download {
+        String install(Path game) throws IOException;
     }
 
     private static ITextComponent text(String key, Object... args) {

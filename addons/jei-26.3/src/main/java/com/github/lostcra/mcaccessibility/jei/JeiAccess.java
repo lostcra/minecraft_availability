@@ -21,6 +21,11 @@ import mezz.jei.gui.overlay.IngredientListOverlay;
 import mezz.jei.gui.overlay.ingredients.IngredientGridWithNavigation;
 import mezz.jei.gui.overlay.ingredients.IngredientListSlot;
 import mezz.jei.gui.recipes.IRecipeGuiLogic;
+import mezz.jei.gui.recipes.IRecipeLayoutWithButtons;
+import mezz.jei.gui.recipes.RecipeGuiLayouts;
+import mezz.jei.gui.recipes.RecipeLayoutWithButtons;
+import mezz.jei.gui.recipes.RecipeTransferButtonController;
+import mezz.jei.common.gui.JeiTooltip;
 import mezz.jei.gui.overlay.bookmarks.BookmarkOverlay;
 import mezz.jei.gui.overlay.elements.IElement;
 import mezz.jei.gui.recipes.RecipesGui;
@@ -60,6 +65,8 @@ public final class JeiAccess implements IModPlugin {
     private static final class Navigation implements InventoryExtensions.Section {
         private static final Field CONTENTS = JeiFields.field(IngredientListOverlay.class, "contents");
         private static final Field BOOKMARK_GRID = JeiFields.field(BookmarkOverlay.class, "contents");
+        private static final Field RECIPE_BUTTONS = JeiFields.field(RecipeGuiLayouts.class, "recipeLayoutsWithButtons");
+        private static final Field TRANSFER = JeiFields.field(RecipeLayoutWithButtons.class, "transferButton");
         private static final Field LOGIC = JeiFields.field(RecipesGui.class, "logic");
         private static final int COLUMNS = 9;
         private static final int PAGE_SIZE = COLUMNS * 4;
@@ -272,51 +279,88 @@ public final class JeiAccess implements IModPlugin {
             if (logic == null) return false;
             if (runtime.getGuiRuntime().getIngredientListOverlay().hasKeyboardFocus()) return false;
             switch (event.key()) {
-                case InputConstants.KEY_PAGEUP -> { logic.previousPage(); return true; }
-                case InputConstants.KEY_PAGEDOWN -> { logic.nextPage(); return true; }
-                case InputConstants.KEY_TAB -> {
-                    if (event.hasShiftDown()) logic.previousRecipeCategory(); else logic.nextRecipeCategory();
+                case InputConstants.KEY_PAGEUP, InputConstants.KEY_PAGEDOWN -> {
+                    if (event.key() == InputConstants.KEY_PAGEUP) logic.previousPage(); else logic.nextPage();
+                    readPage(screen, false);
                     return true;
                 }
-                case InputConstants.KEY_LEFT -> { logic.previousRecipeCategory(); return true; }
-                case InputConstants.KEY_RIGHT -> { logic.nextRecipeCategory(); return true; }
+                case InputConstants.KEY_TAB -> {
+                    if (event.hasShiftDown()) logic.previousRecipeCategory(); else logic.nextRecipeCategory();
+                    readPage(screen, false);
+                    return true;
+                }
                 case InputConstants.KEY_BACKSPACE -> { screen.back(); return true; }
                 default -> {}
             }
             var recipes = screen.getVisibleRecipeLayouts();
             if (recipes.isEmpty()) return false;
             selectedRecipe = Math.min(selectedRecipe, recipes.size() - 1);
-            int step = event.key() == InputConstants.KEY_UP ? -1 : event.key() == InputConstants.KEY_DOWN ? 1 : 0;
-            if (step != 0 && !event.hasShiftDown()) {
-                selectedRecipe = Math.floorMod(selectedRecipe + step, recipes.size());
+            int vertical = event.key() == InputConstants.KEY_UP ? -1 : event.key() == InputConstants.KEY_DOWN ? 1 : 0;
+            IRecipeLayoutDrawable<?> layout = recipes.get(selectedRecipe);
+            if (vertical != 0 && !event.hasShiftDown()) {
+                selectedRecipe = Math.floorMod(selectedRecipe + vertical, recipes.size());
                 selectedIngredient = -1;
                 speak(recipe(recipes.get(selectedRecipe), selectedRecipe + 1));
                 return true;
             }
-            var ingredients = recipes.get(selectedRecipe).getRecipeSlotsView().getSlotViews().stream()
+            var slots = layout.getRecipeSlotsView().getSlotViews().stream()
                     .filter(slot -> !slot.getAllIngredientsList().isEmpty()).toList();
+            boolean enter = event.isConfirmation() && event.key() != InputConstants.KEY_SPACE;
+            if (event.key() == InputConstants.KEY_T || (enter && selectedIngredient == slots.size())) {
+                var transfer = transfer(screen, layout);
+                if (transfer != null && transfer.transferRecipe(false, false)) speak(tr("transferred"));
+                else speak(transferLabel(transfer));
+                return true;
+            }
+            int step = event.key() == InputConstants.KEY_LEFT ? -1 : event.key() == InputConstants.KEY_RIGHT ? 1 : vertical;
             if (step != 0) {
-                if (!ingredients.isEmpty()) {
-                    int from = selectedIngredient >= 0 ? selectedIngredient : step > 0 ? -1 : 0;
-                    selectedIngredient = Math.floorMod(from + step, ingredients.size());
-                    var slot = ingredients.get(selectedIngredient);
-                    slot.getDisplayedIngredient().ifPresent(ingredient -> speak(tr("slot", selectedIngredient + 1, name(ingredient))));
+                int from = selectedIngredient >= 0 ? selectedIngredient : step > 0 ? -1 : 0;
+                selectedIngredient = Math.floorMod(from + step, slots.size() + 1);
+                if (selectedIngredient == slots.size()) speak(transferLabel(transfer(screen, layout)));
+                else {
+                    IRecipeSlotView slot = slots.get(selectedIngredient);
+                    String text = slot.getDisplayedIngredient().or(() -> slot.getAllIngredientsList().stream().findFirst())
+                            .map(JeiAccess::name).orElse(tr("empty"));
+                    int variants = slot.getAllIngredientsList().size();
+                    if (variants > 1) text += ". " + tr("variants", variants);
+                    speak(tr(slot.getRole().name().toLowerCase(java.util.Locale.ROOT), tr("slot", selectedIngredient + 1, text)));
                 }
                 return true;
             }
-            if (selectedIngredient >= 0 && selectedIngredient < ingredients.size()) {
-                var ingredient = ingredients.get(selectedIngredient).getDisplayedIngredient();
+            if (selectedIngredient >= 0 && selectedIngredient < slots.size()) {
+                var slot = slots.get(selectedIngredient);
+                var ingredient = slot.getDisplayedIngredient().or(() -> slot.getAllIngredientsList().stream().findFirst());
                 RecipeIngredientRole role = role(event);
-                if ((role != null || event.isConfirmation()) && ingredient.isPresent()) {
-                    open(ingredient.get(), role == null ? RecipeIngredientRole.OUTPUT : role);
+                if ((role != null || enter) && ingredient.isPresent()) {
+                    if (!open(ingredient.get(), role == null ? RecipeIngredientRole.OUTPUT : role)) speak(tr("no_recipes"));
                     return true;
                 }
             }
             if (event.key() == InputConstants.KEY_R) {
-                speakPage(screen, recipes, true);
+                if (selectedIngredient == slots.size()) speak(transferLabel(transfer(screen, layout)));
+                else speakPage(screen, recipes, true);
                 return true;
             }
             return false;
+        }
+
+        private static RecipeTransferButtonController transfer(RecipesGui screen, IRecipeLayoutDrawable<?> layout) {
+            List<IRecipeLayoutWithButtons<?>> buttons = JeiFields.get(RECIPE_BUTTONS, screen.getRecipeLayouts());
+            if (buttons == null) return null;
+            for (IRecipeLayoutWithButtons<?> entry : buttons) {
+                if (entry.getRecipeLayout() == layout) return JeiFields.get(TRANSFER, entry);
+            }
+            return null;
+        }
+
+        private static String transferLabel(RecipeTransferButtonController transfer) {
+            if (transfer == null) return tr("transfer_unavailable");
+            var error = transfer.updateRecipeTransferError();
+            if (error == null || error.getType().allowsTransfer) return tr("transfer");
+            JeiTooltip tooltip = new JeiTooltip();
+            error.getTooltip(tooltip);
+            var lines = tooltip.getLegacyComponents().stream().map(Component::getString).toList();
+            return tr("transfer_unavailable") + (lines.isEmpty() ? "" : ". " + String.join(". ", lines));
         }
 
         private void update(Screen screen) {
@@ -328,25 +372,44 @@ public final class JeiAccess implements IModPlugin {
             var recipes = recipe.getVisibleRecipeLayouts();
             String page = recipeHeading(recipe);
             if (lastScreen != screen || !lastLayouts.equals(recipes) || !page.equals(lastRecipePage)) {
-                boolean opened = lastScreen != screen;
-                lastRecipePage = page;
-                lastScreen = screen;
-                lastLayouts = List.copyOf(recipes);
-                selectedRecipe = 0;
-                selectedIngredient = -1;
-                speakPage(recipe, recipes, opened);
+                readPage(recipe, lastScreen != screen);
             }
+        }
+
+        private void readPage(RecipesGui screen, boolean opened) {
+            var recipes = screen.getVisibleRecipeLayouts();
+            lastRecipePage = recipeHeading(screen);
+            lastScreen = screen;
+            lastLayouts = List.copyOf(recipes);
+            selectedRecipe = 0;
+            selectedIngredient = -1;
+            speakPage(screen, recipes, opened);
         }
 
         private static String recipeHeading(RecipesGui screen) {
             String category = screen.getSelectedRecipeCategory().map(value -> value.getTitle().getString()).orElse("");
+            IRecipeGuiLogic logic = JeiFields.get(LOGIC, screen);
+            if (logic != null && logic.isScrolling()) {
+                // In scroll mode the last group may start partway through JEI's first page of rows.
+                // Count jumps by the viewport height so the final partial group is announced.
+                int height = Math.max(1, logic.getVisibleScrollAmount());
+                int page = 1 + (int) Math.ceil(logic.getScrollOffsetY() / height);
+                int total = 1 + Math.ceilDiv(logic.getHiddenScrollAmount(), height);
+                return tr("recipes", category, Math.min(page, total) + "/" + total);
+            }
             return tr("recipes", category, (screen.getPageIndex() + 1) + "/" + Math.max(1, screen.getPageCount()));
         }
 
         private void speakPage(RecipesGui screen, List<IRecipeLayoutDrawable<?>> recipes, boolean hint) {
             List<String> lines = new ArrayList<>();
             lines.add(recipeHeading(screen));
-            for (int i = 0; i < recipes.size(); i++) lines.add(recipe(recipes.get(i), i + 1));
+            screen.getSelectedRecipeCategory().ifPresent(category -> {
+                var stations = runtime.getRecipeManager().createCraftingStationLookup(category.getRecipeType()).get()
+                        .map(JeiAccess::name).distinct().toList();
+                if (!stations.isEmpty()) lines.add(tr("catalyst", String.join(", ", stations)));
+            });
+            if (!recipes.isEmpty()) lines.add(recipe(recipes.getFirst(), 1));
+            if (recipes.size() > 1) lines.add(tr("recipes_on_page", recipes.size()));
             if (hint) lines.add(tr("recipe_hint"));
             speak(String.join(". ", lines));
         }
@@ -432,7 +495,7 @@ public final class JeiAccess implements IModPlugin {
     private static boolean open(ITypedIngredient<?> ingredient, RecipeIngredientRole role) {
         Screen before = Minecraft.getInstance().gui.screen();
         runtime.getGuiRuntime().getRecipesGui().show(runtime.getJeiHelpers().getFocusFactory().createFocus(role, ingredient));
-        return Minecraft.getInstance().gui.screen() != before;
+        return Minecraft.getInstance().gui.screen() != before || before instanceof RecipesGui;
     }
 
     private static boolean open(ItemStack stack, RecipeIngredientRole role) {
