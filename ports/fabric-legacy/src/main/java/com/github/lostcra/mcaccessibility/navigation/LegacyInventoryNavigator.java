@@ -83,7 +83,7 @@ public final class LegacyInventoryNavigator {
     }
 
     public ClickType clickType(int key, int modifiers) {
-        if (selection() == null || (key != GLFW.GLFW_KEY_SPACE && key != GLFW.GLFW_KEY_ENTER)) return null;
+        if (selection() == null || (key != GLFW.GLFW_KEY_SPACE && key != GLFW.GLFW_KEY_ENTER && key != GLFW.GLFW_KEY_KP_ENTER)) return null;
         return (modifiers & GLFW.GLFW_MOD_SHIFT) != 0 ? ClickType.QUICK_MOVE : ClickType.PICKUP;
     }
 

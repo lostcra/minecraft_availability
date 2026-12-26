@@ -6,6 +6,7 @@ import com.pixelmonmod.pixelmon.client.gui.npc.ShopkeeperScreen;
 import com.pixelmonmod.pixelmon.client.gui.npc.ShopkeeperScreens;
 import com.pixelmonmod.pixelmon.entities.npcs.registry.EnumBuySell;
 import com.pixelmonmod.pixelmon.storage.ClientData;
+import com.pixelmonmod.pixelmon.client.gui.vendingmachine.VendingMachineScreen;
 import java.lang.reflect.Field;
 import java.math.BigDecimal;
 import java.util.Collections;
@@ -32,7 +33,8 @@ final class ShopNavigation {
     }
 
     private boolean trading(AbstractShopScreen screen) {
-        return screen instanceof ShopkeeperScreen && NativeScreens.get(MODE, screen) == ShopkeeperScreens.Buy;
+        return screen instanceof VendingMachineScreen
+                || screen instanceof ShopkeeperScreen && NativeScreens.get(MODE, screen) == ShopkeeperScreens.Buy;
     }
 
     String summary(AbstractShopScreen screen) {
@@ -54,9 +56,9 @@ final class ShopNavigation {
         if (selected == position) {
             int quantity = NativeScreens.get(QUANTITY, screen);
             return offer + ". " + PixelmonText.tr("shop.quantity", quantity, (long) price * quantity) + balance
-                    + ". " + PixelmonText.tr("shop.confirm_help");
+                    + ". " + PixelmonText.tr(screen instanceof VendingMachineScreen ? "vending.confirm" : "shop.confirm_help");
         }
-        return offer + balance + ". " + PixelmonText.tr("shop.list_help");
+        return offer + balance + ". " + PixelmonText.tr(screen instanceof VendingMachineScreen ? "vending.list" : "shop.list_help");
     }
 
     boolean key(AbstractShopScreen screen, int key) {
@@ -96,6 +98,10 @@ final class ShopNavigation {
             NativeScreens.set(SELECTED, screen, -1);
             PixelmonText.say(summary(screen), true);
         } else if (key == GLFW.GLFW_KEY_LEFT || key == GLFW.GLFW_KEY_RIGHT || key == GLFW.GLFW_KEY_TAB) {
+            if (screen instanceof VendingMachineScreen) {
+                PixelmonText.say(summary(screen), true);
+                return true;
+            }
             boolean nextSale = key == GLFW.GLFW_KEY_TAB ? !sell : key == GLFW.GLFW_KEY_RIGHT;
             if (nextSale != sell) {
                 click(screen, x + (nextSale ? 50 : -10), y - 78);
@@ -133,7 +139,7 @@ final class ShopNavigation {
         screen.mouseReleased(x, y, 0);
     }
 
-    private static boolean selling(AbstractShopScreen screen) { return NativeScreens.get(TAB, screen) == EnumBuySell.Sell; }
+    private static boolean selling(AbstractShopScreen screen) { return !(screen instanceof VendingMachineScreen) && NativeScreens.get(TAB, screen) == EnumBuySell.Sell; }
 
     private static List<ClientShopItem> items(boolean sell) {
         List<ClientShopItem> entries = sell ? AbstractShopScreen.sellItems : AbstractShopScreen.buyItems;

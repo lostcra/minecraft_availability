@@ -62,6 +62,12 @@ import com.pixelmonmod.pixelmon.battles.raids.RaidData;
 import com.pixelmonmod.pixelmon.comm.packetHandlers.itemDrops.ItemDropMode;
 import com.pixelmonmod.pixelmon.comm.packetHandlers.itemDrops.ItemDropPacket;
 import com.pixelmonmod.pixelmon.entities.pixelmon.drops.DroppedItem;
+import com.pixelmonmod.pixelmon.client.gui.pokedex.PokedexScreen;
+import com.pixelmonmod.pixelmon.client.gui.vendingmachine.VendingMachineScreen;
+import com.pixelmonmod.pixelmon.client.gui.selectMove.SelectMoveScreen;
+import com.pixelmonmod.tcg.api.card.ImmutableCard;
+import com.pixelmonmod.tcg.client.gui.CardScreen;
+import com.pixelmonmod.tcg.client.gui.PackScreen;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -89,6 +95,9 @@ final class NativeScreens {
     private static final int PC_PARTY_SLOTS = 6;
 
     private Screen screen;
+    private MoveLists moveLists;
+    private TextFieldWidget editing;
+    private String previousText;
     private Target selection;
     private List<String> battleLog = Collections.emptyList();
     private BattleLogElement logOwner;
@@ -117,6 +126,8 @@ final class NativeScreens {
     void update(Screen next) {
         if (next != screen) {
             screen = next;
+            moveLists = MoveLists.supports(next) ? new MoveLists() : null;
+            editing = null;
             selection = null;
             battleLog = Collections.emptyList();
             logOwner = null;
@@ -135,10 +146,24 @@ final class NativeScreens {
                 PixelmonText.say(lootSummary((ItemDropsScreen) next), true);
             } else if (next instanceof PCScreen) {
                 PixelmonText.say(pcHeading((PCScreen) next) + ". " + PixelmonText.tr("pc.help"), true);
+            } else if (moveLists != null) {
+                PixelmonText.say(title(next) + ". " + PixelmonText.tr("moves.help"), true);
+            } else if (next instanceof PokedexScreen) {
+                PixelmonText.say(PixelmonText.tr("dex.help") + ". " + DexNavigation.read((PokedexScreen) next, false), true);
+            } else if (next instanceof VendingMachineScreen) {
+                PixelmonText.say(title(next) + ". " + shop.summary((AbstractShopScreen) next), true);
             } else if (supports(next)) {
                 PixelmonText.say(next instanceof BattleScreen
                         ? title(next) + ". " + PixelmonText.tr("battle.health.help") : title(next), true);
             }
+        }
+        if (supports(screen) && !(screen instanceof PCScreen)) {
+            TextFieldWidget field = screen.getFocused() instanceof TextFieldWidget ? (TextFieldWidget) screen.getFocused() : null;
+            if (field != null && field.isFocused() && (field != editing || !field.getValue().equals(previousText))) {
+                previousText = field.getValue();
+                PixelmonText.say(fieldLabel(field), true);
+            }
+            editing = field;
         }
         if (screen instanceof DialogueScreen) {
             Dialogue dialogue = get(Fields.NPC_DIALOGUE, screen);
@@ -212,7 +237,10 @@ final class NativeScreens {
                 break;
             }
         }
-        if (added == 0) return;
+        if (added == 0) {
+            battleLog = latest;
+            return;
+        }
         List<String> spoken = new ArrayList<>(latest.subList(0, added));
         Collections.reverse(spoken);
         battleLog = latest;
@@ -269,7 +297,20 @@ final class NativeScreens {
             if (current.getFocused() instanceof TextFieldWidget) current.setFocused(null);
             if ((modifiers & command) == 0 && pcKey(pc, key, modifiers)) return true;
         }
-        if (current.getFocused() instanceof TextFieldWidget) return false;
+        if (current.getFocused() instanceof TextFieldWidget) {
+            if (key != GLFW.GLFW_KEY_TAB) return false;
+            ((TextFieldWidget) current.getFocused()).setFocus(false);
+            current.setFocused(null);
+        }
+        if (moveLists != null && (modifiers & command) == 0 && moveLists.key(current, key)) {
+            selection = null;
+            return true;
+        }
+        if (current instanceof PokedexScreen && (modifiers & command) == 0
+                && DexNavigation.key((PokedexScreen) current, key)) {
+            selection = null;
+            return true;
+        }
         if (current instanceof DialogueScreen && (modifiers & command) == 0) {
             if (key == GLFW.GLFW_KEY_R && npcDialogue != null) {
                 PixelmonText.say(dialogueText(npcDialogue), true);
@@ -306,7 +347,7 @@ final class NativeScreens {
             }
             if (card instanceof PokeCheckerTMsScreen && moveLearnable((PokeCheckerTMsScreen) card, key)) return true;
         }
-        if (isStarterIntro(current) && (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_SPACE)) {
+        if (isStarterIntro(current) && (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER || key == GLFW.GLFW_KEY_SPACE)) {
             current.mouseClicked(current.width / 2.0, current.height / 2.0, 0);
             PixelmonText.say(summary(), true);
             return true;
@@ -318,7 +359,7 @@ final class NativeScreens {
                 && key != GLFW.GLFW_KEY_PAGE_UP && key != GLFW.GLFW_KEY_PAGE_DOWN) return false;
         List<Target> targets = targets(current);
         if (targets.isEmpty()) {
-            if (current instanceof BattleScreen && (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_SPACE)) {
+            if (current instanceof BattleScreen && (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER || key == GLFW.GLFW_KEY_SPACE)) {
                 BattleScreen battle = (BattleScreen) current;
                 if (battle.battleLog != null && battle.bm != null && battle.bm.hasMoreMessages()) {
                     battle.battleLog.acknowledge();
@@ -563,7 +604,12 @@ final class NativeScreens {
                         raid.getStars(), raid.getPlayers().size()));
             }
         }
-        Target selected = currentTarget(targets(screen));
+        List<Target> controls = targets(screen);
+        Target selected = currentTarget(controls);
+        if (selected == null && !(screen instanceof BattleScreen) && !(screen instanceof PCScreen)
+                && !(screen instanceof PokeCheckerScreen) && !(screen instanceof AbstractShopScreen)) {
+            for (Target target : controls) PixelmonText.add(lines, target.text);
+        }
         if (selected != null) PixelmonText.add(lines, selected.text);
         return PixelmonText.sentences(lines);
     }
@@ -608,16 +654,56 @@ final class NativeScreens {
         }
         if (screen instanceof BattleScreen) return PixelmonText.tr("battle.title");
         if (screen instanceof PokeCheckerScreen) return PixelmonText.tr("party.card");
+        if (screen instanceof CardScreen) return CardText.read((CardScreen) screen);
+        if (screen instanceof VendingMachineScreen) return PixelmonText.tr("screen.VendingMachineScreen");
+        if (screen instanceof PokedexScreen) return DexNavigation.read((PokedexScreen) screen, true);
         if (screen instanceof AbstractShopScreen) return PixelmonText.tr("shop.title");
         if (screen instanceof PCScreen) return PixelmonText.tr("pc.title");
         if (screen instanceof RaidStartScreen) return PixelmonText.tr("raid.title");
-        return screen == null ? "" : screen.getTitle().getString();
+        return screen == null ? "" : screenTitle(screen);
+    }
+
+    static String screenTitle(Screen screen) {
+        String key = "mcaccessibility_pixelmon.screen." + screen.getClass().getSimpleName();
+        String title = screen.getTitle().getString().trim();
+        if (I18n.exists(key)) {
+            String name = I18n.get(key);
+            return title.isEmpty() || name.equalsIgnoreCase(title) ? name : name + ". " + title;
+        }
+        return title.isEmpty() ? screen.getClass().getSimpleName().replaceAll("([a-z])([A-Z])", "$1 $2") : title;
+    }
+
+    static String fieldLabel(TextFieldWidget field) {
+        String label = field.getMessage().getString().trim();
+        return (label.isEmpty() ? PixelmonText.tr("field") : label) + ". "
+                + (field.getValue().isEmpty() ? PixelmonText.tr("empty") : field.getValue());
     }
 
     private List<Target> targets(Screen current) {
         List<Target> result = new ArrayList<>();
         if (current == null || isStarterIntro(current)) return result;
         if (current instanceof ItemDropsScreen) return lootTargets((ItemDropsScreen) current);
+        if (current instanceof PackScreen) {
+            List<ImmutableCard> cards = list(Fields.PACK_CARDS, current);
+            List<Integer> viewed = list(Fields.PACK_VIEWED, current);
+            // PackScreen checks two rows of 72 by 112 pixel hit areas, with five cards on top.
+            for (int i = 0; i < cards.size(); i++) {
+                int x = current.width / 2 - 36 + (i < 5 ? i * 75 - 150 : (i - 5) * 75 - 180);
+                int y = current.height / 2 + (i < 5 ? -113 : 2);
+                String label = viewed.contains(i) ? CardText.describe(cards.get(i)) : PixelmonText.tr("card.hidden");
+                result.add(new Target("pack." + i, x, y, 72, 112, PixelmonText.tr("card.entry", i + 1, cards.size(), label)));
+            }
+        }
+        if (current instanceof SelectMoveScreen) {
+            Pokemon pokemon = get(Fields.SELECT_MOVE_POKEMON, current);
+            if (pokemon != null) {
+                for (int i = 0; i < pokemon.getMoveset().size(); i++) {
+                    String move = PixelmonText.move(pokemon.getMoveset().get(i));
+                    if (!move.isEmpty()) result.add(new Target("select.move." + i, current.width / 2 - 30,
+                            current.height / 2 - 94 + i * 22, 150, 22, move));
+                }
+            }
+        }
         if (current instanceof ChooseStarterScreen) {
             starterTargets((ChooseStarterScreen) current, result);
             return result;
@@ -965,7 +1051,15 @@ final class NativeScreens {
 
     private void widgetTargets(List<? extends IGuiEventListener> widgets, String prefix, List<Target> result) {
         for (int i = 0; i < widgets.size(); i++) {
-            if (!(widgets.get(i) instanceof Button)) continue;
+            if (!(widgets.get(i) instanceof Widget)) continue;
+            Widget widget = (Widget) widgets.get(i);
+            if (!widget.visible || widget.getWidth() <= 0 || widget.getHeight() <= 0) continue;
+            if (!(widget instanceof Button)) {
+                if (!widget.active || !"screen.".equals(prefix)) continue;
+                String name = widget instanceof TextFieldWidget ? fieldLabel((TextFieldWidget) widget) : widget.getMessage().getString();
+                addWidget(result, prefix + i, widget, name.trim().isEmpty() ? PixelmonText.tr("control", i + 1) : name);
+                continue;
+            }
             Button button = (Button) widgets.get(i);
             if (!button.visible || (!button.active && !(button instanceof ActionButton) && !(button instanceof ChooseAttack.MoveButton))) continue;
             String label = button.getMessage().getString();
@@ -1011,6 +1105,10 @@ final class NativeScreens {
                 if (ribbon != null) label = ribbon.getType().getValue()
                         .map(type -> type.getLocalizedName() + ". " + type.getDescription().getString()).orElse(ribbon.getType().getKey());
             }
+            if (label.trim().isEmpty() && "screen.".equals(prefix) && !(screen instanceof BattleScreen)
+                    && !(screen instanceof PCScreen) && !(screen instanceof PokeCheckerScreen)) {
+                label = PixelmonText.tr("control", i + 1);
+            }
             if (!label.trim().isEmpty()) addWidget(result, prefix + i, button, label);
         }
     }
@@ -1036,6 +1134,7 @@ final class NativeScreens {
     private boolean attackAvailable(ChooseAttack.MoveButton button) {
         if (!button.active) return false;
         Attack move = button.getAttack();
+        if (move == null || move.getMove() == null) return false;
         if (move.isAttack(AttackRegistry.STRUGGLE)) return true;
         if (move.pp <= 0) return false;
         if (!move.getDisabled()) return true;
@@ -1083,7 +1182,8 @@ final class NativeScreens {
 
     @SuppressWarnings("unchecked")
     static <T> T get(Field field, Object target) {
-        if (field == null) return null;
+        if (field == null || !java.lang.reflect.Modifier.isStatic(field.getModifiers())
+                && !field.getDeclaringClass().isInstance(target)) return null;
         try {
             return (T) field.get(target);
         } catch (IllegalAccessException error) {
@@ -1110,6 +1210,9 @@ final class NativeScreens {
     }
 
     private static final class Fields {
+        private static final Field PACK_CARDS = field(PackScreen.class, "cards");
+        private static final Field PACK_VIEWED = field(PackScreen.class, "viewed");
+        private static final Field SELECT_MOVE_POKEMON = field(SelectMoveScreen.class, "pokemon");
         private static final Field LOOT_DROPS = field(ItemDropsScreen.class, "drops");
         private static final Field LOOT_HOVER = field(ItemDropsScreen.class, "mouseOverIndex");
         private static final Field STARTER_PHASE = field(ChooseStarterScreen.class, "currentScreen");

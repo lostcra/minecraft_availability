@@ -37,7 +37,7 @@ final class PixelmonRussianPack extends ResourcePack {
     private static final byte[] METADATA = ("{\"pack\":{\"pack_format\":6,\"description\":\"" + NAME + "\"}}")
             .getBytes(StandardCharsets.UTF_8);
     private static final Pattern NAMESPACED_KEY = Pattern.compile("^(item|block|entity)\\.pixelmon\\.");
-    private static final Pattern PLACEHOLDER = Pattern.compile("%(?:[0-9]+\\$)?[a-zA-Z]");
+    private static final Pattern PLACEHOLDER = Pattern.compile("%%|%(?:[0-9]+\\$)?[a-zA-Z]");
     private final byte[] translation;
 
     private PixelmonRussianPack(byte[] translation) {
@@ -50,13 +50,14 @@ final class PixelmonRussianPack extends ResourcePack {
             ModFile pixelmon = ModList.get().getModFileById("pixelmon").getFile();
             JsonObject english = read(pixelmon.findResource("assets/pixelmon/lang/en_us.json"));
             JsonObject russian = read(pixelmon.findResource(ASSET_PATH));
-            JsonObject aliases = aliases(english, russian, readBundled("item_fallback_ru.json"));
+            JsonObject aliases = aliases(english, russian, readBundled("item_fallback_ru.json"),
+                    readBundled("translation_ru.json"));
             if (aliases.size() == 0) return;
             byte[] translation = aliases.toString().getBytes(StandardCharsets.UTF_8);
             packs.addPackFinder((accept, factory) -> {
                 ResourcePackInfo pack = ResourcePackInfo.create("mcaccessibility_pixelmon_ru", true,
                         () -> new PixelmonRussianPack(translation), factory,
-                        ResourcePackInfo.Priority.BOTTOM, IPackNameDecorator.BUILT_IN);
+                        ResourcePackInfo.Priority.TOP, IPackNameDecorator.BUILT_IN);
                 if (pack != null) accept.accept(pack);
             });
         } catch (IOException | RuntimeException error) {
@@ -84,17 +85,19 @@ final class PixelmonRussianPack extends ResourcePack {
         return new JsonObject();
     }
 
-    private static JsonObject aliases(JsonObject english, JsonObject russian, JsonObject fallback) {
+    static JsonObject aliases(JsonObject english, JsonObject russian, JsonObject items, JsonObject supplement) {
         JsonObject aliases = new JsonObject();
         for (Map.Entry<String, JsonElement> entry : english.entrySet()) {
             String key = entry.getKey();
-            Matcher prefix = NAMESPACED_KEY.matcher(key);
-            if (!prefix.find()) continue;
             String source = entry.getValue().getAsString();
-            if (russian.has(key) && !russian.get(key).getAsString().equals(source)) continue;
-            JsonElement old = russian.get(prefix.group(1) + "." + key.substring(prefix.end()));
-            if (validTranslation(source, old)) aliases.add(key, old);
-            else if (!russian.has(key) && validTranslation(source, fallback.get(key))) aliases.add(key, fallback.get(key));
+            if (validTranslation(source, russian.get(key))) continue;
+            JsonElement candidate = supplement.get(key);
+            Matcher prefix = NAMESPACED_KEY.matcher(key);
+            if (!validTranslation(source, candidate) && prefix.find()) {
+                candidate = russian.get(prefix.group(1) + "." + key.substring(prefix.end()));
+                if (!validTranslation(source, candidate)) candidate = items.get(key);
+            }
+            if (validTranslation(source, candidate)) aliases.add(key, candidate);
         }
         return aliases;
     }

@@ -13,6 +13,9 @@ import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.screen.inventory.ContainerScreen;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.math.EntityRayTraceResult;
+import net.minecraft.util.math.BlockRayTraceResult;
+import net.minecraft.util.math.RayTraceResult;
+import net.minecraft.block.Block;
 import net.minecraftforge.fml.ExtensionPoint;
 import net.minecraftforge.fml.ModLoadingContext;
 import net.minecraftforge.fml.common.Mod;
@@ -62,20 +65,33 @@ public final class PixelmonAccess {
         PixelmonRussianPack.register(Minecraft.getInstance().getResourcePackRepository());
         ForgeAccessibility.register(new ForgeAccessibility.Addon() {
             private final NativeScreens screens = new NativeScreens();
+            private Screen lastContainer;
 
             @Override
             public boolean handles(Screen screen) {
-                return !(screen instanceof ContainerScreen) && (NativeScreens.supports(screen) || screen instanceof PartyScreen);
+                return screen instanceof PartyScreen || NativeScreens.supports(screen)
+                        && (!(screen instanceof ContainerScreen) || ForgeSpeech.inventoryEnabled());
             }
 
             @Override
             public boolean screenKey(Screen screen, int key, int modifiers) {
-                return !(screen instanceof ContainerScreen) && screens.key(screen, key, modifiers);
+                if (!ForgeSpeech.screenNarrationEnabled()) return false;
+                if (!(screen instanceof ContainerScreen)) return screens.key(screen, key, modifiers);
+                int chord = GLFW.GLFW_MOD_CONTROL | GLFW.GLFW_MOD_ALT;
+                if (!NativeScreens.supports(screen) || key != GLFW.GLFW_KEY_R || (modifiers & chord) != chord) return false;
+                PixelmonText.say(MachineNavigation.status((ContainerScreen<?>) screen), true);
+                return true;
             }
 
             @Override
             public void update(Screen screen) {
-                screens.update(screen instanceof ContainerScreen ? null : screen);
+                boolean enabled = ForgeSpeech.screenNarrationEnabled();
+                screens.update(enabled && !(screen instanceof ContainerScreen) ? screen : null);
+                Screen container = enabled && screen instanceof ContainerScreen && NativeScreens.supports(screen) ? screen : null;
+                if (container != null && lastContainer != container) {
+                    PixelmonText.say(MachineNavigation.status((ContainerScreen<?>) container), true);
+                }
+                lastContainer = container;
             }
 
             @Override
@@ -90,7 +106,18 @@ public final class PixelmonAccess {
                     client.setScreen(new PartyScreen());
                     return true;
                 }
-                if (key != GLFW.GLFW_KEY_R || !(client.hitResult instanceof EntityRayTraceResult)) return false;
+                if (key != GLFW.GLFW_KEY_R) return false;
+                if (client.level != null && client.hitResult instanceof BlockRayTraceResult
+                        && client.hitResult.getType() == RayTraceResult.Type.BLOCK) {
+                    BlockRayTraceResult hit = (BlockRayTraceResult) client.hitResult;
+                    Block block = client.level.getBlockState(hit.getBlockPos()).getBlock();
+                    if (block.getRegistryName() == null) return false;
+                    String namespace = block.getRegistryName().getNamespace();
+                    if (!"pixelmon".equals(namespace) && !"tcg".equals(namespace)) return false;
+                    ForgeSpeech.say(block.getName().getString(), true);
+                    return true;
+                }
+                if (!(client.hitResult instanceof EntityRayTraceResult)) return false;
                 net.minecraft.entity.Entity entity = ((EntityRayTraceResult) client.hitResult).getEntity();
                 if (!(entity instanceof PixelmonEntity)) return false;
                 PixelmonEntity target = (PixelmonEntity) entity;
@@ -109,7 +136,7 @@ public final class PixelmonAccess {
 
             @Override
             public List<ForgeAccessibility.Section> inventorySections(ContainerScreen<?> screen) {
-                return PartyInventory.sections(screen);
+                return MachineNavigation.sections(screen);
             }
         });
     }

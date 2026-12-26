@@ -97,7 +97,7 @@ public final class JeiAccess implements IModPlugin {
             IngredientGridWithNavigation grid = overlay.isListDisplayed() ? JeiFields.get(CONTENTS, overlay) : null;
             List<ForgeAccessibility.Section> sections = new ArrayList<>();
             sections.add(section(screen, grid, false));
-            if (runtime.getBookmarkOverlay() instanceof BookmarkOverlay) {
+            if (runtime.getBookmarkOverlay() instanceof BookmarkOverlay && bookmarkList() != null) {
                 BookmarkOverlay bookmarks = (BookmarkOverlay) runtime.getBookmarkOverlay();
                 sections.add(section(screen, bookmarks.isListDisplayed() ? JeiFields.get(BOOKMARK_GRID, bookmarks) : null, true));
             }
@@ -149,7 +149,7 @@ public final class JeiAccess implements IModPlugin {
                 }
                 int step = key == GLFW.GLFW_KEY_PAGE_UP ? -1 : key == GLFW.GLFW_KEY_PAGE_DOWN ? 1 : 0;
                 if (step == 0) return false;
-                if (pages != null) {
+                if (slots != null && pages != null) {
                     if (step < 0) pages.previousPage(); else pages.nextPage();
                 } else if (bookmarks) bookmarkPage = Math.floorMod(page + step, pageCount);
                 else catalogPage = Math.floorMod(page + step, pageCount);
@@ -250,7 +250,8 @@ public final class JeiAccess implements IModPlugin {
                 return true;
             }
             int step = key == GLFW.GLFW_KEY_LEFT ? -1 : key == GLFW.GLFW_KEY_RIGHT ? 1 : vertical;
-            if (step != 0) {
+            boolean repeat = key == GLFW.GLFW_KEY_HOME && selectedIngredient >= 0 && selectedIngredient <= parts.size();
+            if (step != 0 || repeat) {
                 int from = selectedIngredient >= 0 ? selectedIngredient : step > 0 ? -1 : 0;
                 selectedIngredient = Math.floorMod(from + step, parts.size() + 1);
                 ForgeSpeech.speak(selectedIngredient == parts.size() ? transferLabel(transfer) : parts.get(selectedIngredient).label());

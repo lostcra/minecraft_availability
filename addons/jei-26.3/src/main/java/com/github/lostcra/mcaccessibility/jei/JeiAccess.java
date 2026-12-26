@@ -313,7 +313,8 @@ public final class JeiAccess implements IModPlugin {
                 return true;
             }
             int step = event.key() == InputConstants.KEY_LEFT ? -1 : event.key() == InputConstants.KEY_RIGHT ? 1 : vertical;
-            if (step != 0) {
+            boolean repeat = event.key() == InputConstants.KEY_HOME && selectedIngredient >= 0 && selectedIngredient <= slots.size();
+            if (step != 0 || repeat) {
                 int from = selectedIngredient >= 0 ? selectedIngredient : step > 0 ? -1 : 0;
                 selectedIngredient = Math.floorMod(from + step, slots.size() + 1);
                 if (selectedIngredient == slots.size()) speak(transferLabel(transfer(screen, layout)));

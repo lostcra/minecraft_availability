@@ -11,6 +11,7 @@ import com.pixelmonmod.pixelmon.client.gui.inventory.InventoryPixelmonExtendedSc
 import com.pixelmonmod.pixelmon.client.gui.inventory.SlotInventoryPixelmon;
 import com.pixelmonmod.pixelmon.client.gui.pokechecker.PokeCheckerScreen;
 import com.pixelmonmod.pixelmon.client.storage.ClientStorageManager;
+import com.pixelmonmod.pixelmon.client.gui.daycare.DayCareScreen;
 import java.awt.Rectangle;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
@@ -36,8 +37,11 @@ final class PartyInventory {
                             new StoragePosition(-1, index), inventory));
                 }
             };
-            controls.add(new Control("party." + i, partyBounds(inventory, positions, i),
-                    () -> read(index, false), () -> read(index, true), activate, activate));
+            Rectangle bounds = partyBounds(inventory, positions, i);
+            Runnable select = inventory instanceof DayCareScreen && positions != null && i < positions.length && positions[i] != null
+                    ? () -> MachineNavigation.click(inventory, bounds) : activate;
+            controls.add(new Control("party." + i, bounds,
+                    () -> read(index, false), () -> read(index, true), select, activate));
         }
         return Collections.singletonList(new Section("pixelmon.party", PixelmonText.tr("party.title"), GLFW.GLFW_KEY_P, controls));
     }
@@ -49,7 +53,8 @@ final class PartyInventory {
 
     private static SlotInventoryPixelmon[] partyPositions(ContainerScreen<?> inventory) {
         Field field = inventory instanceof CreativeInventoryExtendedScreen ? Fields.CREATIVE
-                : inventory instanceof InventoryPixelmonExtendedScreen ? Fields.SURVIVAL : null;
+                : inventory instanceof InventoryPixelmonExtendedScreen ? Fields.SURVIVAL
+                : inventory instanceof DayCareScreen ? Fields.DAYCARE : null;
         InventoryPixelmon<?> drawer = NativeScreens.get(field, inventory);
         return drawer == null ? null : NativeScreens.get(Fields.PARTY_SLOTS, drawer);
     }
@@ -61,6 +66,7 @@ final class PartyInventory {
     }
 
     private static final class Fields {
+        private static final Field DAYCARE = NativeScreens.field(DayCareScreen.class, "inventory");
         private static final Field SURVIVAL = NativeScreens.field(InventoryPixelmonExtendedScreen.class, "inventory");
         private static final Field CREATIVE = NativeScreens.field(CreativeInventoryExtendedScreen.class, "inventory");
         private static final Field PARTY_SLOTS = NativeScreens.field(InventoryPixelmon.class, "pixelmonSlots");

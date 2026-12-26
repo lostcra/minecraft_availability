@@ -30,6 +30,7 @@ final class PartyScreen extends Screen {
             case GLFW.GLFW_KEY_RIGHT: direction = 1; break;
             case GLFW.GLFW_KEY_TAB: direction = hasShiftDown() ? -1 : 1; break;
             case GLFW.GLFW_KEY_ENTER:
+            case GLFW.GLFW_KEY_KP_ENTER:
             case GLFW.GLFW_KEY_SPACE:
             case GLFW.GLFW_KEY_R:
                 PixelmonText.say(description(true), true);

@@ -10,7 +10,7 @@ The **Just Enough Items (JEI)** accessibility add-on supports Forge 1.16.5 and F
 
 - In the inventory, use `Tab` and `Shift+Tab` to reach JEI Items or JEI Bookmarks. Press `F` to search, `Enter` to apply the query, or `Escape` to cancel. An empty query clears the filter.
 - Use the arrow keys to select items, `Page Up` and `Page Down` to change pages, and `Enter` to open a recipe. The keys configured in JEI for recipes, uses, and bookmarks work on the selected item.
-- In the recipe screen, `Tab` and `Shift+Tab` change categories and announce workstations. `Page Up` and `Page Down` change pages. Up and down select a recipe. Left and right select an ingredient, the result, or the transfer button. `Enter` activates the selection. `T` transfers the selected recipe into an open crafting grid if you have the ingredients. `Backspace` goes back.
+- In the recipe screen, `Tab` and `Shift+Tab` change categories and announce workstations. `Page Up` and `Page Down` change pages. Up and down select a recipe. Left and right select an ingredient, the result, or the transfer button. `Home` repeats the selected ingredient, result, or transfer button. `Enter` activates the selection. `T` transfers the selected recipe into an open crafting grid if you have the ingredients. `Backspace` goes back.
 
 It transforms Minecraft into a fully narrated and intuitive gaming environment supporting built-in and external speech synthesizers, character-by-character text field navigation, audio cues, and seamless keyboard controls.
 

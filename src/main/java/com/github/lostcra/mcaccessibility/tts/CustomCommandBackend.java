@@ -15,16 +15,46 @@ import java.util.List;
 
 public class CustomCommandBackend implements SpeechBackend {
     private final CustomSynthesizerConfig config;
-    private Process currentProcess;
+    private final List<Process> processes = new ArrayList<>();
     private List<String> cachedVoices = null;
 
     public CustomCommandBackend(CustomSynthesizerConfig config) {
         this.config = config;
     }
 
+    // Split only the configured template. Narrated text and voice names are single arguments,
+    // even when they contain spaces, quotes or literal strings such as "{volume}".
+    static List<String> arguments(String pattern, String text, String voice, int rate, int volume,
+                                  String punctuation, String capitals) {
+        String template = pattern.replace("{punct}", punctuation).replace("{capitals}", capitals)
+                .replace("{rate}", String.valueOf(rate)).replace("{volume}", String.valueOf(volume));
+        List<String> args = new ArrayList<>();
+        StringBuilder token = new StringBuilder();
+        boolean quoted = false;
+        for (int i = 0; i < template.length(); i++) {
+            char ch = template.charAt(i);
+            if (ch == '"') {
+                quoted = !quoted;
+            } else if (Character.isWhitespace(ch) && !quoted) {
+                if (token.length() > 0) args.add(token.toString());
+                token.setLength(0);
+            } else if (template.startsWith("{text}", i)) {
+                token.append(text);
+                i += 5;
+            } else if (template.startsWith("{voice}", i)) {
+                token.append(voice);
+                i += 6;
+            } else {
+                token.append(ch);
+            }
+        }
+        if (token.length() > 0) args.add(token.toString());
+        return args;
+    }
+
     public static boolean isInstaller(String path) {
         if (path == null || path.trim().isEmpty()) return false;
-        String lower = new File(path).getName().toLowerCase();
+        String lower = new File(path).getName().toLowerCase(java.util.Locale.ROOT);
         return lower.contains("setup")
                 || lower.contains("install")
                 || lower.contains("wizard")
@@ -44,7 +74,7 @@ public class CustomCommandBackend implements SpeechBackend {
 
     public boolean isEspeak() {
         if (config == null || config.getExecutablePath() == null) return false;
-        return config.getExecutablePath().toLowerCase().contains("espeak");
+        return config.getExecutablePath().toLowerCase(java.util.Locale.ROOT).contains("espeak");
     }
 
     @Override
@@ -109,19 +139,8 @@ public class CustomCommandBackend implements SpeechBackend {
                     capArg = "-k 1";
                 }
 
-                String populated = rawArgs
-                        .replace("{text}", text)
-                        .replace("{rate}", String.valueOf(rate))
-                        .replace("{volume}", String.valueOf(volume))
-                        .replace("{voice}", voice != null && !voice.equalsIgnoreCase("Default") ? voice : (isEspeak ? "ru" : ""))
-                        .replace("{punct}", punctArg)
-                        .replace("{capitals}", capArg);
-
-                for (String token : populated.split("\\s+")) {
-                    if (!token.isEmpty()) {
-                        cmd.add(token);
-                    }
-                }
+                String selectedVoice = voice != null && !voice.equalsIgnoreCase("Default") ? voice : (isEspeak ? "ru" : "");
+                cmd.addAll(arguments(rawArgs, text, selectedVoice, rate, volume, punctArg, capArg));
             } else if (isEspeak) {
                 // Optimal default configuration for eSpeak
                 cmd.add("-v");
@@ -168,7 +187,8 @@ public class CustomCommandBackend implements SpeechBackend {
             pb.redirectError(discard);
 
             Process p = pb.start();
-            this.currentProcess = p;
+            processes.removeIf(process -> !process.isAlive());
+            processes.add(p);
 
             if (config.isUseStdin()) {
                 try (OutputStream os = p.getOutputStream()) {
@@ -184,12 +204,14 @@ public class CustomCommandBackend implements SpeechBackend {
 
     @Override
     public synchronized void stop() {
-        if (currentProcess != null && currentProcess.isAlive()) {
-            try {
-                currentProcess.destroyForcibly();
-            } catch (Throwable ignored) {}
+        for (Process process : processes) {
+            if (process.isAlive()) {
+                try {
+                    process.destroyForcibly();
+                } catch (RuntimeException ignored) {}
+            }
         }
-        currentProcess = null;
+        processes.clear();
     }
 
     @Override

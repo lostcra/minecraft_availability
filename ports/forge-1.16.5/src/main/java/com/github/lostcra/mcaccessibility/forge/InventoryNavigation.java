@@ -75,7 +75,7 @@ final class InventoryNavigation {
         }
         Section section = sections.get(index);
         for (Section candidate : sections) {
-            if (candidate.shortcut != key) continue;
+            if (candidate.shortcut < 0 || candidate.shortcut != key) continue;
             Control choice = selected(candidate);
             if (candidate.id.equals(sectionId)) choice.activate.run();
             else select(candidate, choice, true, false);
@@ -118,7 +118,7 @@ final class InventoryNavigation {
                     control, x, y, true, target -> (int) target.bounds.getCenterX(), target -> (int) target.bounds.getCenterY());
             select(section, next == null ? control : next, sectionId == null, false);
         } else if (enter || key == GLFW.GLFW_KEY_SPACE) {
-            if (sectionId == null) return false;
+            if (!section.id.equals(sectionId)) return false;
             (enter ? control.activate : control.alternate).run();
             if (Minecraft.getInstance().screen == inventory) {
                 for (Section available : sections()) {

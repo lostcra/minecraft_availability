@@ -30,8 +30,8 @@ import com.google.gson.JsonParser;
 public final class AddonInstaller {
     private static final String DOWNLOADS =
             "https://raw.githubusercontent.com/lostcra/minecraft_availability/refs/heads/codex/dev/addons/downloads/";
-    private static final String JEI_VERSION = "1.2.0-dev.1";
-    private static final String PIXELMON_VERSION = "1.1.0-dev.1";
+    private static final String JEI_VERSION = "1.2.1-dev.1";
+    private static final String PIXELMON_VERSION = "1.2.0-dev.1";
 
     public enum Loader {
         FABRIC("fabric.mod.json"), FORGE("META-INF/mods.toml");

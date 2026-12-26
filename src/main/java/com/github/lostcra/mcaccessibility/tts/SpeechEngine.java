@@ -35,11 +35,12 @@ public class SpeechEngine {
     }
 
     public synchronized void reloadCustomBackends() {
+        customBackends.values().forEach(CustomCommandBackend::stop);
         customBackends.clear();
         AccessibilityConfig config = AccessibilityConfig.get();
         for (CustomSynthesizerConfig cfg : config.getCustomSynthesizers()) {
             if (cfg != null && cfg.getId() != null) {
-                customBackends.put(cfg.getId().toUpperCase(), new CustomCommandBackend(cfg));
+                customBackends.put(cfg.getId().toUpperCase(java.util.Locale.ROOT), new CustomCommandBackend(cfg));
             }
         }
     }
@@ -64,11 +65,11 @@ public class SpeechEngine {
         if (id == null) return null;
         if ("WINDOWS_SAPI".equalsIgnoreCase(id)) return sapiBackend;
         if ("MOJANG".equalsIgnoreCase(id)) return mojangBackend;
-        if (id.toUpperCase().startsWith("CUSTOM_")) {
-            String subId = id.substring(7).toUpperCase();
+        if (id.toUpperCase(java.util.Locale.ROOT).startsWith("CUSTOM_")) {
+            String subId = id.substring(7).toUpperCase(java.util.Locale.ROOT);
             return customBackends.get(subId);
         }
-        return customBackends.get(id.toUpperCase());
+        return customBackends.get(id.toUpperCase(java.util.Locale.ROOT));
     }
 
     public SpeechBackend getActiveBackend(AccessibilityConfig config) {

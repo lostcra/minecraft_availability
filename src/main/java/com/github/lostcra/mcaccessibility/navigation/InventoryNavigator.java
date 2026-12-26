@@ -293,7 +293,7 @@ public class InventoryNavigator {
                 currentIdx = blocks.indexOf(owner);
             }
         }
-        if (currentIdx < 0) currentIdx = 0;
+        if (currentIdx < 0) currentIdx = forward ? -1 : 0;
 
         int nextIdx = forward
                 ? (currentIdx + 1) % blocks.size()
@@ -316,7 +316,7 @@ public class InventoryNavigator {
                 break;
             }
         }
-        if (currentIdx < 0) currentIdx = 0;
+        if (currentIdx < 0) currentIdx = forward ? -1 : 0;
 
         int nextIdx = forward
                 ? (currentIdx + 1) % blocks.size()
