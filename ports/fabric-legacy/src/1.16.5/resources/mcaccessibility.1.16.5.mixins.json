@@ -25,6 +25,12 @@
     "ToastNotificationsMixin$Tutorial",
     "ScreenNarrationMixin",
     "ScreenFocusMixin",
+    "ScreenAccess$Widget",
+    "ScreenAccess$Rows",
+    "ScreenAccess$Disconnect",
+    "ScreenAccess$Error",
+    "ScreenAccess$Backup",
+    "VanillaNarrationMixin",
     "InventoryChangesMixin"
   ],
   "injectors": { "defaultRequire": 1 }

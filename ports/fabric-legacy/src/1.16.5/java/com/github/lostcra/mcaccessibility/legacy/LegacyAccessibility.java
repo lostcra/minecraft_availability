@@ -1,12 +1,13 @@
 package com.github.lostcra.mcaccessibility.legacy;
 
-import com.github.lostcra.mcaccessibility.api.AccessibilityAddon;
 import com.github.lostcra.mcaccessibility.addons.AddonInstaller;
+import com.github.lostcra.mcaccessibility.api.AccessibilityAddon;
 import com.github.lostcra.mcaccessibility.api.AccessibilityApi;
 import com.github.lostcra.mcaccessibility.api.NarrationFeature;
 import com.github.lostcra.mcaccessibility.api.ScreenLabel;
 import com.github.lostcra.mcaccessibility.api.port.NarrationProviders;
 import com.github.lostcra.mcaccessibility.config.AccessibilityConfig;
+import com.github.lostcra.mcaccessibility.legacy.mixin.ScreenAccess;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
@@ -15,10 +16,13 @@ import java.util.function.Function;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.entrypoint.EntrypointContainer;
+import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.ContainerObjectSelectionList;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
@@ -69,19 +73,52 @@ public final class LegacyAccessibility implements ClientModInitializer {
     public static boolean narrateScreen(Screen screen, boolean includeControls) {
         if (screen == null || !enabled(NarrationFeature.SCREEN)) return false;
         Set<String> text = new LinkedHashSet<>();
-        addText(text, screen.getTitle());
+        String title = screen.getNarrationMessage().trim();
+        if (!title.isEmpty()) text.add(title);
+        if (screen instanceof ScreenAccess.Disconnect) addText(text, ((ScreenAccess.Disconnect) screen).mcaccess$reason());
+        if (screen instanceof ScreenAccess.Error) addText(text, ((ScreenAccess.Error) screen).mcaccess$message());
+        if (screen instanceof ScreenAccess.Backup) addText(text, ((ScreenAccess.Backup) screen).mcaccess$description());
         for (Component description : PROVIDERS.screenNarration(screen)) addText(text, description);
         if (includeControls) {
             for (GuiEventListener child : screen.children()) {
-                if (child instanceof AbstractWidget) {
-                    AbstractWidget widget = (AbstractWidget) child;
-                    if (widget.visible) addText(text, widget.getMessage());
-                }
+                if (child instanceof ContainerObjectSelectionList) {
+                    for (ContainerObjectSelectionList.Entry<?> row : ((ContainerObjectSelectionList<?>) child).children()) {
+                        for (GuiEventListener control : row.children()) addControl(text, control);
+                    }
+                } else addControl(text, child);
             }
         }
         if (text.isEmpty()) return false;
         LegacySpeech.speak(String.join(". ", text));
         return true;
+    }
+
+    public static String describe(AbstractWidget widget) {
+        String narration = ((ScreenAccess.Widget) widget).mcaccess$narration().getString().trim();
+        return narration.isEmpty() ? widget.getMessage().getString().trim() : narration;
+    }
+
+    private static void addControl(Set<String> text, GuiEventListener control) {
+        if (!(control instanceof AbstractWidget)) return;
+        AbstractWidget widget = (AbstractWidget) control;
+        if (!widget.visible) return;
+        String label = describe(widget);
+        if (!label.isEmpty()) text.add(widget.active ? label : I18n.get("mcaccessibility.forge.minecraft.unavailable", label));
+    }
+
+    private static String lastWidget;
+    private static long announcedAt;
+
+    public static void announceWidget(String text) {
+        lastWidget = text;
+        announcedAt = Util.getMillis();
+        LegacySpeech.speak(text);
+    }
+
+    public static void vanillaNarration(String text) {
+        // Vanilla queues a second announcement after keyboard focus or activation.
+        if (text.trim().equals(lastWidget) && Util.getMillis() - announcedAt < 1000) return;
+        LegacySpeech.speak(text);
     }
 
     public static String slotDetails(Slot slot) {
