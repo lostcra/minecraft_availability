@@ -5,7 +5,7 @@ plugins {
 def root = file('../..')
 def props = new Properties()
 file("${root}/gradle.properties").withInputStream { props.load(it) }
-version = props.getProperty('mod_version')
+version = props.getProperty('legacy_mod_version')
 group = props.getProperty('maven_group')
 base.archivesName = 'minecraft_availability-forge-1.16.5'
 

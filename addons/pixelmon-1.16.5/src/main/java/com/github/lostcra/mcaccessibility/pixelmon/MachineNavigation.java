@@ -36,6 +36,21 @@ final class MachineNavigation {
 
     private MachineNavigation() {}
 
+    static String slotLabel(ContainerScreen<?> screen, int slot) {
+        if (screen instanceof InfuserScreen) {
+            if (slot == 0) return PixelmonText.tr("machine.fuel");
+            if (slot == 3) return PixelmonText.tr("machine.output");
+            return PixelmonText.tr("machine.input", slot);
+        }
+        if (screen instanceof WashingMachineScreen) {
+            return slot == 0 ? PixelmonText.tr("machine.input", 1) : PixelmonText.tr("machine.output");
+        }
+        if (screen instanceof CookingPotScreen) {
+            return slot == 10 ? PixelmonText.tr("machine.curry") : PixelmonText.tr("machine.berry", slot + 1);
+        }
+        return "";
+    }
+
     static String status(ContainerScreen<?> screen) {
         String title = NativeScreens.screenTitle(screen);
         InfuserTileEntity infuser = NativeScreens.get(INFUSER, screen);

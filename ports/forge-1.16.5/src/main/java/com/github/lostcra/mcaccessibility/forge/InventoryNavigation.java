@@ -218,6 +218,8 @@ final class InventoryNavigation {
         String result = section == InventorySections.Section.HOTBAR
                 ? I18n.get("mcaccessibility.inventory.hotbar_slot", slot.getSlotIndex() + 1) + ". " + item
                 : ForgeSpeech.tr("inventory.slot", slot.index + 1, item);
+        String role = ForgeAccessibility.slotLabel(inventory, slot);
+        if (!role.isEmpty()) result = role + ". " + result;
         if (includeCarried && Minecraft.getInstance().player != null) {
             ItemStack carried = Minecraft.getInstance().player.inventory.getCarried();
             if (!carried.isEmpty()) result += ". " + ForgeSpeech.tr("inventory.carried", ForgeSpeech.item(carried));

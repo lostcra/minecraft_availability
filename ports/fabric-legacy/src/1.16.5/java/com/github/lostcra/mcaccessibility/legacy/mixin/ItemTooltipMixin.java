@@ -25,7 +25,7 @@ abstract class ItemTooltipMixin {
         if (!((Object) this instanceof AbstractContainerScreen) || stack.isEmpty() || !LegacySpeech.isEnabled()
                 || !AccessibilityConfig.get().isInventoryNarrationEnabled()) return;
         String text = stack.getHoverName().getString();
-        if (stack.getCount() > 1) text += ". " + I18n.get("mcaccessibility.inventory.count", stack.getCount());
+        text += ". " + I18n.get("mcaccessibility.inventory.count", stack.getCount());
         text += LegacyAccessibility.itemDetails(stack, cir.getReturnValue());
         long now = System.nanoTime();
         if (!text.equals(mcaccess$tooltip) || now - mcaccess$tooltipSeen > 500_000_000L) LegacySpeech.speak(text);

@@ -1,4 +1,8 @@
 {
+  "mcaccessibility.jei.position": "%s of %s",
+  "mcaccessibility.jei.controls_legacy": "Up and down for recipes, left and right for slots. End for output. Space to repeat the recipe. Tab for categories. Page Up and Page Down for pages. Enter to open. Backspace to go back.",
+  "mcaccessibility.held_item.left": "Left hand. %s",
+  "mcaccessibility.held_item.right": "Right hand. %s",
   "mcaccessibility.jei.recipes_on_page": "%s recipes on this page.",
   "mcaccessibility.jei.transferred": "Ingredients moved to the crafting grid.",
   "mcaccessibility.jei.transfer_unavailable": "Recipe transfer is unavailable. Check the workstation and ingredients.",

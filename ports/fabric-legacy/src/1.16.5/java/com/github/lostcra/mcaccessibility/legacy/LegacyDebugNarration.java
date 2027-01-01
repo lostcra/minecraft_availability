@@ -26,6 +26,12 @@ public final class LegacyDebugNarration {
             overlayRead = false;
             return true;
         }
+        LegacySpeech.speak(summary(client));
+        return true;
+    }
+
+    private static String summary(Minecraft client) {
+        if (client.showOnlyReducedInfo()) return tr("title");
         BlockPos pos = client.player.blockPosition();
         ResourceLocation biome = client.level.registryAccess().registryOrThrow(Registry.BIOME_REGISTRY)
                 .getKey(client.level.getBiome(pos));
@@ -43,8 +49,7 @@ public final class LegacyDebugNarration {
         } else if (client.hitResult instanceof EntityHitResult) {
             target = ". " + tr("target_entity", ((EntityHitResult) client.hitResult).getEntity().getDisplayName().getString());
         }
-        LegacySpeech.speak(summary + target + ". " + tr("day", client.level.getDayTime() / 24000L));
-        return true;
+        return summary + target + ". " + tr("day", client.level.getDayTime() / 24000L);
     }
 
     public static boolean shouldReadOverlay(Minecraft client) {
@@ -54,7 +59,7 @@ public final class LegacyDebugNarration {
 
     public static void readOverlay(List<String> left, List<String> right) {
         List<String> lines = new ArrayList<>();
-        lines.add(tr("title"));
+        lines.add(summary(Minecraft.getInstance()));
         appendLines(lines, left);
         appendLines(lines, right);
         LegacySpeech.speak(String.join(". ", lines));

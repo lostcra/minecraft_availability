@@ -61,6 +61,8 @@ public final class ForgeSettingsScreen extends Screen {
             toggle(x + 156, 80, "speech.held_item", config::isHeldItemNarrationEnabled, config::setHeldItemNarrationEnabled);
 
             toggle(x, 104, "advanced.inv_keys", config::isKeyboardInventoryNav, config::setKeyboardInventoryNav);
+            toggle(x, 128, "speech.advancements", config::isAdvancementNarrationEnabled, config::setAdvancementNarrationEnabled);
+            toggle(x + 156, 128, "speech.hints", config::isHintNarrationEnabled, config::setHintNarrationEnabled);
             toggle(x + 156, 104, "speech.f3", config::isF3NarrationEnabled, config::setF3NarrationEnabled);
         }
         button(x, 152, tr(speechPage ? "tab.narration" : "tab.synthesizer"), this::switchTab);

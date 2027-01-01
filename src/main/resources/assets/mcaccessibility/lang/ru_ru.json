@@ -1,4 +1,8 @@
 {
+  "mcaccessibility.jei.position": "%s из %s",
+  "mcaccessibility.jei.controls_legacy": "Вверх и вниз — рецепты, влево и вправо — ячейки. End — результат. Пробел — повтор рецепта. Tab — категории. Page Up и Page Down — страницы. Enter — открыть. Backspace — назад.",
+  "mcaccessibility.held_item.left": "Левая рука. %s",
+  "mcaccessibility.held_item.right": "Правая рука. %s",
   "mcaccessibility.jei.recipes_on_page": "Рецептов на странице: %s.",
   "mcaccessibility.jei.transferred": "Ингредиенты перенесены в сетку крафта.",
   "mcaccessibility.jei.transfer_unavailable": "Перенос рецепта недоступен. Проверьте рабочий блок и наличие ингредиентов.",

@@ -12,6 +12,9 @@ import com.pixelmonmod.pixelmon.client.gui.inventory.SlotInventoryPixelmon;
 import com.pixelmonmod.pixelmon.client.gui.pokechecker.PokeCheckerScreen;
 import com.pixelmonmod.pixelmon.client.storage.ClientStorageManager;
 import com.pixelmonmod.pixelmon.client.gui.daycare.DayCareScreen;
+import com.pixelmonmod.pixelmon.api.pokemon.Pokemon;
+import com.pixelmonmod.pixelmon.items.HeldItem;
+import net.minecraft.item.ItemStack;
 import java.awt.Rectangle;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
@@ -27,7 +30,8 @@ final class PartyInventory {
     static List<Section> sections(ContainerScreen<?> inventory) {
         if (!(inventory instanceof InventoryPixelmonBase) || ClientStorageManager.party == null) return Collections.emptyList();
         List<Control> controls = new ArrayList<>();
-        SlotInventoryPixelmon[] positions = partyPositions(inventory);
+        InventoryPixelmon<?> drawer = partyDrawer(inventory);
+        SlotInventoryPixelmon[] positions = NativeScreens.get(Fields.PARTY_SLOTS, drawer);
         for (int i = 0; i < PartyStorage.MAX_PARTY; i++) {
             if (ClientStorageManager.party.get(i) == null) continue;
             int index = i;
@@ -40,8 +44,16 @@ final class PartyInventory {
             Rectangle bounds = partyBounds(inventory, positions, i);
             Runnable select = inventory instanceof DayCareScreen && positions != null && i < positions.length && positions[i] != null
                     ? () -> MachineNavigation.click(inventory, bounds) : activate;
+            boolean equipment = !(inventory instanceof DayCareScreen) && positions != null && i < positions.length
+                    && positions[i] != null && !ClientStorageManager.party.get(i).isEgg();
             controls.add(new Control("party." + i, bounds,
-                    () -> read(index, false), () -> read(index, true), select, activate));
+                    () -> read(index, false) + (equipment ? ". " + held(index) + ". " + PixelmonText.tr("party.equip") : ""),
+                    () -> read(index, true), select, activate,
+                    key -> {
+                        if (!equipment || key != GLFW.GLFW_KEY_SPACE) return false;
+                        exchange(drawer, positions[index], index);
+                        return true;
+                    }));
         }
         return Collections.singletonList(new Section("pixelmon.party", PixelmonText.tr("party.title"), GLFW.GLFW_KEY_P, controls));
     }
@@ -51,12 +63,30 @@ final class PartyInventory {
                 ClientStorageManager.party == null ? null : ClientStorageManager.party.get(index), details));
     }
 
-    private static SlotInventoryPixelmon[] partyPositions(ContainerScreen<?> inventory) {
+    private static String held(int index) {
+        return PixelmonText.tr("pokemon.held", PixelmonText.item(ClientStorageManager.party.get(index).getHeldItem()));
+    }
+
+    private static void exchange(InventoryPixelmon<?> drawer, SlotInventoryPixelmon slot, int index) {
+        Pokemon pokemon = ClientStorageManager.party.get(index);
+        ItemStack cursor = Minecraft.getInstance().player.inventory.getCarried();
+        if (!cursor.isEmpty() && !(cursor.getItem() instanceof HeldItem)) {
+            PixelmonText.say(PixelmonText.tr("party.invalid"), true);
+            return;
+        }
+        ItemStack before = pokemon.getHeldItem().copy();
+        Rectangle area = slot.getHeldItemBounds();
+        // Let Pixelmon handle cooldowns, creative mode, stack splitting and server sync.
+        drawer.mouseClicked(area.getCenterX(), area.getCenterY(), 0);
+        String result = ItemStack.matches(before, pokemon.getHeldItem()) ? PixelmonText.tr("party.unchanged") : held(index);
+        PixelmonText.say(result, true);
+    }
+
+    private static InventoryPixelmon<?> partyDrawer(ContainerScreen<?> inventory) {
         Field field = inventory instanceof CreativeInventoryExtendedScreen ? Fields.CREATIVE
                 : inventory instanceof InventoryPixelmonExtendedScreen ? Fields.SURVIVAL
                 : inventory instanceof DayCareScreen ? Fields.DAYCARE : null;
-        InventoryPixelmon<?> drawer = NativeScreens.get(field, inventory);
-        return drawer == null ? null : NativeScreens.get(Fields.PARTY_SLOTS, drawer);
+        return NativeScreens.get(field, inventory);
     }
 
     private static Rectangle partyBounds(ContainerScreen<?> inventory, SlotInventoryPixelmon[] positions, int index) {

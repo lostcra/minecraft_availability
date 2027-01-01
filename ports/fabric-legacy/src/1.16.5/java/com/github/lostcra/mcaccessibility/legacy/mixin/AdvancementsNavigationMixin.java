@@ -37,7 +37,7 @@ abstract class AdvancementsNavigationMixin {
     private void tabChanged(Advancement root, CallbackInfo ci) {
         mcaccess$focus = root;
         if (enabled() && root != null && selectedTab != null) {
-            LegacySpeech.speak(tr("opened", selectedTab.getTitle().getString()));
+            LegacySpeech.speak(tr("opened", selectedTab.getTitle().getString()) + ". " + root.getDisplay().getDescription().getString());
         }
     }
 

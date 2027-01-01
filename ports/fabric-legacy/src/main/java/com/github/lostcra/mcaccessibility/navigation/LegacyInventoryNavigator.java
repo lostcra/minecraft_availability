@@ -180,7 +180,7 @@ public final class LegacyInventoryNavigator {
         }
         String contents = slot.hasItem() ? slot.getItem().getHoverName().getString()
                 : I18n.get("mcaccessibility.inventory.empty");
-        if (slot.hasItem() && slot.getItem().getCount() > 1) {
+        if (slot.hasItem()) {
             contents += ", " + I18n.get("mcaccessibility.inventory.count", slot.getItem().getCount());
         }
         speak.accept(prefix + label + ". " + contents + slotDetails.apply(slot));

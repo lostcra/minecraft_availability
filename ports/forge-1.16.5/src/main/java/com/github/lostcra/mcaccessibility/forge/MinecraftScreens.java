@@ -49,7 +49,8 @@ final class MinecraftScreens {
     private Widget hovered;
 
     static boolean supports(Screen screen) {
-        return screen != null && !ForgeAccessibility.handles(screen);
+        return screen != null && !(screen instanceof net.minecraft.client.gui.advancements.AdvancementsScreen)
+                && !ForgeAccessibility.handles(screen);
     }
 
     void update(Screen current) {

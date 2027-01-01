@@ -61,7 +61,7 @@ public final class ForgeSpeech {
         if (stack.isEmpty()) return tr("empty");
         Set<String> lines = new LinkedHashSet<>();
         add(lines, stack.getHoverName().getString());
-        if (stack.getCount() > 1) add(lines, tr("item.count", stack.getCount()));
+        add(lines, tr("item.count", stack.getCount()));
         if (config().isDetailedTooltips()) {
             tooltip.forEach(line -> add(lines, line.getString()));
             ForgeAccessibility.appendItemText(stack, lines);

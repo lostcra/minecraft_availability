@@ -31,7 +31,7 @@ public final class AddonInstaller {
     private static final String DOWNLOADS =
             "https://raw.githubusercontent.com/lostcra/minecraft_availability/refs/heads/codex/dev/addons/downloads/";
     private static final String JEI_VERSION = "1.2.1-dev.1";
-    private static final String PIXELMON_VERSION = "1.2.0-dev.1";
+    private static final String PIXELMON_VERSION = "0.3.0-dev.1";
 
     public enum Loader {
         FABRIC("fabric.mod.json"), FORGE("META-INF/mods.toml");
@@ -56,7 +56,7 @@ public final class AddonInstaller {
     public static synchronized String installJei(Path gameDirectory, Loader loader) throws IOException {
         String minecraft = loader == Loader.FABRIC ? "26.3" : "1.16.5";
         return install(gameDirectory, loader, DOWNLOADS +
-                "minecraft_availability-jei-" + minecraft + "-" + JEI_VERSION + ".jar", "mcaccessibility_jei");
+                "minecraft_availability-jei-" + minecraft + "-" + (loader == Loader.FABRIC ? JEI_VERSION : "0.3.0-dev.1") + ".jar", "mcaccessibility_jei");
     }
 
     public static synchronized String installPixelmon(Path gameDirectory) throws IOException {

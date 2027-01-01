@@ -11,7 +11,7 @@ if (requestedVersion != minecraftVersion) {
     throw new GradleException("This Fabric project builds Minecraft ${minecraftVersion}. Requested: ${requestedVersion}")
 }
 def javaVersion = 8
-version = properties.getProperty('mod_version')
+version = properties.getProperty('legacy_mod_version')
 group = properties.getProperty('maven_group')
 layout.buildDirectory = layout.projectDirectory.dir("build/${minecraftVersion}")
 base.archivesName = "minecraft_availability-${minecraftVersion}"

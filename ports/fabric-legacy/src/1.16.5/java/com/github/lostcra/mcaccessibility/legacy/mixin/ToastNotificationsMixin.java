@@ -24,7 +24,7 @@ public interface ToastNotificationsMixin {
         private void announce(Advancement advancement, CallbackInfo ci) {
             DisplayInfo display = advancement.getDisplay();
             if (display != null && LegacyAccessibility.enabled(NarrationFeature.ADVANCEMENTS)) {
-                LegacySpeech.speak(display.getTitle().getString() + ". "
+                LegacySpeech.speak(display.getTitle().getString() + ". " + display.getDescription().getString() + ". "
                         + I18n.get("mcaccessibility.advancements.completed"), false);
             }
         }
@@ -32,7 +32,7 @@ public interface ToastNotificationsMixin {
 
     @Mixin(RecipeToast.class)
     abstract class Recipes {
-        @Inject(method = "<init>", at = @At("RETURN"))
+        @Inject(method = {"<init>", "addItem"}, at = @At("RETURN"))
         private void announce(Recipe<?> recipe, CallbackInfo ci) {
             if (AccessibilityConfig.get().isHintNarrationEnabled()) {
                 LegacySpeech.speak(I18n.get("recipe.toast.title") + ". "

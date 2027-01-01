@@ -4,6 +4,7 @@ import com.github.lostcra.mcaccessibility.config.AccessibilityConfig;
 import com.github.lostcra.mcaccessibility.legacy.LegacySpeech;
 import java.util.ArrayList;
 import java.util.List;
+import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.resources.language.I18n;
@@ -36,14 +37,11 @@ abstract class InventoryChangesMixin {
         ItemStack main = player.getMainHandItem();
         ItemStack off = player.getOffhandItem();
         List<String> changes = new ArrayList<>();
+        boolean right = player.getMainArm() == HumanoidArm.RIGHT;
         if (samePlayer && (mcaccess$selected != player.inventory.selected || !sameItem(mcaccess$mainHand, main))) {
-            changes.add(main.isEmpty() ? I18n.get("mcaccessibility.held_item.empty")
-                    : I18n.get("mcaccessibility.held_item.selected", main.getHoverName().getString()));
+            changes.add(hand(main, right));
         }
-        if (samePlayer && !sameItem(mcaccess$offHand, off)) {
-            changes.add(off.isEmpty() ? I18n.get("mcaccessibility.held_item.offhand_empty")
-                    : I18n.get("mcaccessibility.held_item.offhand_selected", off.getHoverName().getString()));
-        }
+        if (samePlayer && !sameItem(mcaccess$offHand, off)) changes.add(hand(off, !right));
         if (!samePlayer || !sameItem(mcaccess$mainHand, main)) mcaccess$mainHand = main.copy();
         if (!samePlayer || !sameItem(mcaccess$offHand, off)) mcaccess$offHand = off.copy();
         mcaccess$selected = player.inventory.selected;
@@ -63,7 +61,15 @@ abstract class InventoryChangesMixin {
     }
 
     @Unique
+    private static String hand(ItemStack stack, boolean right) {
+        String item = stack.isEmpty() ? I18n.get("mcaccessibility.forge.empty")
+                : stack.getHoverName().getString() + ". " + I18n.get("mcaccessibility.inventory.count", stack.getCount());
+        return I18n.get("mcaccessibility.held_item." + (right ? "right" : "left"), item);
+    }
+
+    @Unique
     private static boolean sameItem(ItemStack first, ItemStack second) {
-        return first.getItem() == second.getItem() && ItemStack.tagMatches(first, second);
+        return first.getItem() == second.getItem() && first.isEmpty() == second.isEmpty()
+                && first.getHoverName().getString().equals(second.getHoverName().getString());
     }
 }

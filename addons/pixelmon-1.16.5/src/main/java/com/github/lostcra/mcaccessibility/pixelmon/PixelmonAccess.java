@@ -8,6 +8,8 @@ import com.pixelmonmod.pixelmon.api.pokemon.Pokemon;
 import com.pixelmonmod.pixelmon.client.storage.ClientStorageManager;
 import java.util.List;
 import java.util.Set;
+import net.minecraft.inventory.container.Slot;
+import net.minecraft.entity.player.PlayerInventory;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.screen.inventory.ContainerScreen;
@@ -132,6 +134,12 @@ public final class PixelmonAccess {
             @Override
             public void appendItemText(ItemStack stack, Set<String> lines) {
                 PixelmonText.expandItemDescription(stack, lines);
+            }
+
+            @Override
+            public String slotLabel(ContainerScreen<?> screen, Slot slot) {
+                if (slot.container instanceof PlayerInventory) return "";
+                return MachineNavigation.slotLabel(screen, slot.getSlotIndex());
             }
 
             @Override

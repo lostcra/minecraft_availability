@@ -1,4 +1,12 @@
 {
+  "mcaccessibility_pixelmon.party.unchanged": "Предмет не изменился",
+  "mcaccessibility_pixelmon.party.invalid": "Этот предмет нельзя дать покемону",
+  "mcaccessibility_pixelmon.party.equip": "Пробел — дать или забрать предмет. Enter — карточка покемона",
+  "mcaccessibility_pixelmon.machine.berry": "Ягода %s",
+  "mcaccessibility_pixelmon.machine.curry": "Основной ингредиент карри",
+  "mcaccessibility_pixelmon.machine.output": "Результат",
+  "mcaccessibility_pixelmon.machine.input": "Ингредиент %s",
+  "mcaccessibility_pixelmon.machine.fuel": "Топливо",
   "mcaccessibility_pixelmon.card.entry": "Карта %s из %s. %s",
   "mcaccessibility_pixelmon.card.hidden": "Карта закрыта. Нажмите Enter, чтобы открыть",
   "mcaccessibility_pixelmon.card.hp": "Здоровье %s",

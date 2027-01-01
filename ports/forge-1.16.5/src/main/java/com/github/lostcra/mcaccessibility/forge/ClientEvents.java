@@ -3,6 +3,12 @@ package com.github.lostcra.mcaccessibility.forge;
 
 import java.util.ArrayList;
 import java.util.List;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.BlockRayTraceResult;
+import net.minecraft.util.math.EntityRayTraceResult;
+import net.minecraft.util.math.RayTraceResult;
+import net.minecraft.util.ResourceLocation;
+import net.minecraft.util.HandSide;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.AccessibilityScreen;
 import net.minecraft.client.gui.screen.Screen;
@@ -32,6 +38,8 @@ public final class ClientEvents {
     private static final InventoryNavigation INVENTORY = new InventoryNavigation();
     private static final MinecraftScreens MINECRAFT_SCREENS = new MinecraftScreens();
     private static ItemStack held = ItemStack.EMPTY;
+    private static ItemStack offhand = ItemStack.EMPTY;
+    private static final AdvancementReader ADVANCEMENTS = new AdvancementReader();
     private static int hotbar = -1;
     private static String tooltip;
     private static long tooltipSeen;
@@ -55,6 +63,7 @@ public final class ClientEvents {
         int modifiers = event.getModifiers();
         if (shortcut(client, key, modifiers)
                 || ForgeAccessibility.screenKey(event.getGui(), key, modifiers)
+                || ADVANCEMENTS.key(event.getGui(), key, modifiers)
                 || INVENTORY.key(event.getGui(), key, modifiers)
                 || MINECRAFT_SCREENS.key(event.getGui(), key, event.getScanCode(), modifiers)) {
             event.setCanceled(true);
@@ -68,7 +77,9 @@ public final class ClientEvents {
         ForgeAccessibility.update(client.screen);
         MINECRAFT_SCREENS.update(client.screen);
         INVENTORY.update(client.screen);
+        ADVANCEMENTS.update(client.screen);
         readHeldItem(client);
+        if (client.player != null && ForgeSpeech.enabled()) ToastReader.update(client.getToasts());
         if (!client.options.renderDebug || client.player == null || !ForgeSpeech.enabled()
                 || !ForgeSpeech.config().isF3NarrationEnabled()) {
             if (debugRead && !client.options.renderDebug && client.player != null && ForgeSpeech.config().isF3NarrationEnabled()) {
@@ -79,19 +90,36 @@ public final class ClientEvents {
     }
 
     private static void readHeldItem(Minecraft client) {
-        if (client.player == null || client.screen != null || !ForgeSpeech.enabled()) {
-            held = ItemStack.EMPTY;
+        if (client.player == null || !ForgeSpeech.enabled() || !ForgeSpeech.config().isHeldItemNarrationEnabled()) {
+            held = offhand = ItemStack.EMPTY;
             hotbar = -1;
             return;
         }
-        ItemStack current = client.player.getMainHandItem();
+        ItemStack main = client.player.getMainHandItem();
+        ItemStack off = client.player.getOffhandItem();
         int selection = client.player.inventory.selected;
-        if (ForgeSpeech.config().isHeldItemNarrationEnabled() && hotbar >= 0
-                && (hotbar != selection || !ItemStack.matches(current, held))) {
-            ForgeSpeech.say(ForgeSpeech.item(current), true);
+        boolean mainChanged = hotbar != selection || changed(main, held);
+        boolean offChanged = changed(off, offhand);
+        if (hotbar >= 0 && (mainChanged || offChanged)) {
+            boolean right = client.player.getMainArm() == HandSide.RIGHT;
+            List<String> changes = new ArrayList<>();
+            if (mainChanged) changes.add(hand(main, right));
+            if (offChanged) changes.add(hand(off, !right));
+            ForgeSpeech.say(ForgeSpeech.sentences(changes), client.screen == null);
         }
-        if (!ItemStack.matches(current, held)) held = current.copy();
+        if (mainChanged) held = main.copy();
+        if (offChanged) offhand = off.copy();
         hotbar = selection;
+    }
+
+    private static String hand(ItemStack stack, boolean right) {
+        return I18n.get("mcaccessibility.held_item." + (right ? "right" : "left"), ForgeSpeech.item(stack));
+    }
+
+    // Damage, stack size and other live metadata are not new selections.
+    private static boolean changed(ItemStack current, ItemStack previous) {
+        return current.isEmpty() != previous.isEmpty() || current.getItem() != previous.getItem()
+                || !current.getHoverName().getString().equals(previous.getHoverName().getString());
     }
 
     @SubscribeEvent
@@ -113,10 +141,31 @@ public final class ClientEvents {
     public static void debugText(RenderGameOverlayEvent.Text event) {
         Minecraft client = Minecraft.getInstance();
         if (debugRead || client.screen != null || client.player == null || !client.options.renderDebug
-                || !ForgeSpeech.enabled() || !ForgeSpeech.config().isF3NarrationEnabled()
-                || (event.getLeft().isEmpty() && event.getRight().isEmpty())) return;
+                || !ForgeSpeech.enabled() || !ForgeSpeech.config().isF3NarrationEnabled()) return;
         List<String> lines = new ArrayList<>();
-        lines.add(I18n.get("mcaccessibility.f3.title"));
+        if (client.showOnlyReducedInfo()) {
+            lines.add(I18n.get("mcaccessibility.f3.title"));
+        } else {
+            BlockPos pos = client.player.blockPosition();
+            ResourceLocation biome = client.level.getBiome(pos).getRegistryName();
+            lines.add(I18n.get("mcaccessibility.f3.summary",
+                    Math.round(client.player.getX() * 10) / 10.0, Math.round(client.player.getY() * 10) / 10.0,
+                    Math.round(client.player.getZ() * 10) / 10.0, pos.getX(), pos.getY(), pos.getZ(),
+                    I18n.get("mcaccessibility.f3." + client.player.getDirection().getName()),
+                    biome == null ? I18n.get("mcaccessibility.f3.unknown_biome")
+                            : I18n.get("biome." + biome.getNamespace() + "." + biome.getPath()),
+                    client.level.getMaxLocalRawBrightness(pos)));
+            if (client.hitResult instanceof BlockRayTraceResult
+                    && client.hitResult.getType() == RayTraceResult.Type.BLOCK) {
+                BlockPos hit = ((BlockRayTraceResult) client.hitResult).getBlockPos();
+                lines.add(I18n.get("mcaccessibility.f3.target_block", client.level.getBlockState(hit).getBlock().getName().getString(),
+                        hit.getX(), hit.getY(), hit.getZ()));
+            } else if (client.hitResult instanceof EntityRayTraceResult) {
+                lines.add(I18n.get("mcaccessibility.f3.target_entity",
+                        ((EntityRayTraceResult) client.hitResult).getEntity().getDisplayName().getString()));
+            }
+            lines.add(I18n.get("mcaccessibility.f3.day", client.level.getDayTime() / 24000L));
+        }
         appendDebugLines(lines, event.getLeft());
         appendDebugLines(lines, event.getRight());
         ForgeSpeech.speak(ForgeSpeech.sentences(lines));

@@ -10,6 +10,7 @@ import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Supplier;
 import java.util.function.IntPredicate;
+import net.minecraft.inventory.container.Slot;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.screen.inventory.ContainerScreen;
@@ -69,6 +70,14 @@ public final class ForgeAccessibility {
         for (Addon addon : ADDONS) addon.appendItemText(stack, lines);
     }
 
+    static String slotLabel(ContainerScreen<?> screen, Slot slot) {
+        for (Addon addon : ADDONS) {
+            String label = addon.slotLabel(screen, slot);
+            if (!label.isEmpty()) return label;
+        }
+        return "";
+    }
+
     static List<Section> sections(ContainerScreen<?> screen) {
         List<Section> result = new ArrayList<>();
         for (Addon addon : ADDONS) result.addAll(addon.inventorySections(screen));
@@ -93,6 +102,7 @@ public final class ForgeAccessibility {
         default void draw(Screen screen, MatrixStack matrices) {}
         default void appendItemText(ItemStack stack, Set<String> lines) {}
         default List<Section> inventorySections(ContainerScreen<?> screen) { return Collections.emptyList(); }
+        default String slotLabel(ContainerScreen<?> screen, Slot slot) { return ""; }
         default boolean inventoryItemKey(ItemStack stack, int key, int modifiers) { return false; }
         default boolean inventoryInputCaptured(ContainerScreen<?> screen) { return false; }
     }

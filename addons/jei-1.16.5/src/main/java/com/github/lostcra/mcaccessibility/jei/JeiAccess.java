@@ -78,6 +78,7 @@ public final class JeiAccess implements IModPlugin {
         private Screen lastScreen;
         private int selectedRecipe;
         private int selectedIngredient = -1;
+        private Object spokenIngredient;
         private String lastRecipePage;
         private int catalogPage;
         private int bookmarkPage;
@@ -241,7 +242,15 @@ public final class JeiAccess implements IModPlugin {
                         });
             }
             boolean enter = key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER;
-            if (key == GLFW.GLFW_KEY_T || (enter && selectedIngredient == parts.size())) {
+            // Keep the order consistent with the spoken recipe, even when JEI puts the output in slot zero.
+            parts.sort(java.util.Comparator.comparing(part -> !part.input));
+            boolean hasTransfer = transfer != null && transfer.visible && transfer.active;
+            int choices = parts.size() + (hasTransfer ? 1 : 0);
+            if (key == GLFW.GLFW_KEY_SPACE) {
+                ForgeSpeech.speak(recipe(layout, selectedRecipe + 1));
+                return true;
+            }
+            if (key == GLFW.GLFW_KEY_T || (enter && hasTransfer && selectedIngredient == parts.size())) {
                 if (transfer == null || !transfer.visible || !transfer.active) ForgeSpeech.speak(tr("transfer_unavailable"));
                 else {
                     transfer.onRelease(transfer.x + transfer.getWidth() / 2.0, transfer.y + transfer.getHeight() / 2.0);
@@ -250,24 +259,39 @@ public final class JeiAccess implements IModPlugin {
                 return true;
             }
             int step = key == GLFW.GLFW_KEY_LEFT ? -1 : key == GLFW.GLFW_KEY_RIGHT ? 1 : vertical;
-            boolean repeat = key == GLFW.GLFW_KEY_HOME && selectedIngredient >= 0 && selectedIngredient <= parts.size();
-            if (step != 0 || repeat) {
-                int from = selectedIngredient >= 0 ? selectedIngredient : step > 0 ? -1 : 0;
-                selectedIngredient = Math.floorMod(from + step, parts.size() + 1);
-                ForgeSpeech.speak(selectedIngredient == parts.size() ? transferLabel(transfer) : parts.get(selectedIngredient).label());
+            boolean repeat = key == GLFW.GLFW_KEY_HOME;
+            if (choices > 0 && (step != 0 || repeat || key == GLFW.GLFW_KEY_END)) {
+                if (key == GLFW.GLFW_KEY_END) {
+                    selectedIngredient = parts.size() - 1;
+                    for (int i = 0; i < parts.size(); i++) {
+                        if (!parts.get(i).input) {
+                            selectedIngredient = i;
+                            break;
+                        }
+                    }
+                } else {
+                    int from = selectedIngredient >= 0 ? selectedIngredient : step > 0 ? -1 : 0;
+                    selectedIngredient = Math.floorMod(from + step, choices);
+                }
+                selectedIngredient = Math.max(0, selectedIngredient);
+                RecipePart part = selectedIngredient < parts.size() ? parts.get(selectedIngredient) : null;
+                spokenIngredient = part == null ? null : part.ingredient;
+                ForgeSpeech.speak(tr("position", selectedIngredient + 1, choices) + ". "
+                        + (part == null ? transferLabel(transfer) : part.label()));
                 return true;
             }
             if (selectedIngredient >= 0 && selectedIngredient < parts.size()) {
-                RecipePart part = parts.get(selectedIngredient);
+                // JEI cycles equivalent ingredients while the player listens.
+                Object ingredient = spokenIngredient != null ? spokenIngredient : parts.get(selectedIngredient).ingredient;
                 if (enter) {
-                    open(part.ingredient, IFocus.Mode.OUTPUT, true);
+                    open(ingredient, IFocus.Mode.OUTPUT, true);
                     return true;
                 }
-                if (ingredientKey(part.ingredient, key, true)) return true;
+                if (ingredientKey(ingredient, key, true)) return true;
             }
             if (key == GLFW.GLFW_KEY_R) {
                 if (selectedIngredient == parts.size()) ForgeSpeech.speak(transferLabel(transfer));
-                else speakPage(screen, recipes, true);
+                else ForgeSpeech.speak(recipe(recipes.get(selectedRecipe), selectedRecipe + 1));
                 return true;
             }
             return false;
@@ -338,7 +362,7 @@ public final class JeiAccess implements IModPlugin {
             }
             if (!recipes.isEmpty()) lines.add(recipe(recipes.get(0), 1));
             if (recipes.size() > 1) lines.add(tr("recipes_on_page", recipes.size()));
-            if (hint) lines.add(tr("recipe_hint"));
+            if (hint) lines.add(tr("controls_legacy"));
             ForgeSpeech.speak(String.join(". ", lines));
         }
 
@@ -369,6 +393,7 @@ public final class JeiAccess implements IModPlugin {
         private final Screen parent;
         private final Runnable resetSelection;
         private TextFieldWidget field;
+        private boolean opening = true;
 
         private SearchScreen(Screen parent, Runnable resetSelection) {
             super(new TranslationTextComponent("mcaccessibility.jei.search"));
@@ -377,7 +402,7 @@ public final class JeiAccess implements IModPlugin {
         }
 
         @Override protected void init() {
-            String value = field == null ? runtime.getIngredientFilter().getFilterText() : field.getValue();
+            String value = field == null ? "" : field.getValue();
             int fieldWidth = Math.min(280, width - 16);
             field = new TextFieldWidget(font, (width - fieldWidth) / 2, height / 2, fieldWidth, 20, title);
             field.setMaxLength(1024);
@@ -395,7 +420,17 @@ public final class JeiAccess implements IModPlugin {
             super.render(matrices, mouseX, mouseY, delta);
         }
 
-        @Override public void tick() { field.tick(); }
+        @Override public boolean charTyped(char character, int modifiers) {
+            // The key that opened this screen can still produce a character in the same event poll.
+            boolean shortcut = opening && InputMappings.isKeyDown(minecraft.getWindow().getWindow(), GLFW.GLFW_KEY_F);
+            opening = false;
+            return shortcut || super.charTyped(character, modifiers);
+        }
+
+        @Override public void tick() {
+            opening = false;
+            field.tick();
+        }
 
         @Override public boolean isPauseScreen() { return false; }
 

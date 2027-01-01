@@ -1,4 +1,12 @@
 {
+  "mcaccessibility_pixelmon.party.unchanged": "Held item unchanged",
+  "mcaccessibility_pixelmon.party.invalid": "This Pokémon cannot hold that item",
+  "mcaccessibility_pixelmon.party.equip": "Space to give or take an item. Enter for Pokémon details",
+  "mcaccessibility_pixelmon.machine.berry": "Berry %s",
+  "mcaccessibility_pixelmon.machine.curry": "Main curry ingredient",
+  "mcaccessibility_pixelmon.machine.output": "Output",
+  "mcaccessibility_pixelmon.machine.input": "Input %s",
+  "mcaccessibility_pixelmon.machine.fuel": "Fuel",
   "mcaccessibility_pixelmon.card.entry": "Card %s of %s. %s",
   "mcaccessibility_pixelmon.card.hidden": "Face down. Press Enter to reveal",
   "mcaccessibility_pixelmon.card.hp": "Health %s",
